@@ -44,6 +44,11 @@ header { position: fixed; top: max(18px, env(safe-area-inset-top)); left: var(--
 #play::before { content: ''; width: 15px; height: 17px; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); margin-left: 3px; }
 #play.on::before { clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%); margin-left: 0; }
 #rate { width: 58px; font-size: 14px; }
+#sound { width: 44px; display: grid; place-items: center; }
+#sound svg { fill: none; stroke: var(--ink); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+#sound :is(circle, .solid) { fill: var(--ink); }
+#sound[data-sound=all] { background: var(--sun); }
+#sound[data-sound=all] .horn, #sound:not([data-sound=all]) .tune, #sound[data-sound=fx] .mute, #sound[data-sound=off] .wave { display: none; }
 #clock { flex: none; width: 122px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 #slider { flex: 1; min-width: 80px; height: 44px; margin: 0 8px; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
 #slider::-webkit-slider-runnable-track { height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #4a5596 0 20%, #f5b48f 24%, #ffe9a8 29%, #bfe6f2 45%, #ffe9a8 68%, #f2a07c 74%, #4a5596 79%); }

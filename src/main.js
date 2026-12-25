@@ -10,6 +10,7 @@ import { makeDaylight } from './daylight.js';
 import { makePlanner } from './planner.js';
 import { DAYS, FAMILY, actAt, blocksOf, toText } from './schedule.js';
 import { ACTS } from './activities.js';
+import { makeAudio } from './audio.js';
 
 const $ = (q) => document.querySelector(q), $$ = (q) => document.querySelectorAll(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -98,6 +99,10 @@ DAYS.forEach((d, i) => { const b = document.createElement('button'); b.textConte
 $('#play').onclick = () => setPlay(!clock.playing); $('#rate').onclick = () => setRate(ri + 1); $('#slider').oninput = (e) => jump(clock.day, +e.target.value);
 function closeSheet() { planner.close(); document.body.classList.remove('sheet'); $('#plan-btn').setAttribute('aria-expanded', false); }
 $('#plan-btn').onclick = () => { if (planner.isOpen) return closeSheet(); if (mode === 'walk') setMode('model'); planner.open(); document.body.classList.add('sheet'); $('#plan-btn').setAttribute('aria-expanded', true); }; $('#sheet .close').onclick = closeSheet;
+// 聲音按鈕輪流切換：音樂和音效 → 只有音效 → 靜音
+const SOUND = { all: '音樂和音效', fx: '只有音效', off: '靜音' };
+const audio = makeAudio({ life, reg }, (s) => { const b = $('#sound'); b.dataset.sound = s; b.setAttribute('aria-label', `聲音：${SOUND[s]}`); b.title = `聲音：${SOUND[s]}（按 M 切換）`; });
+async function nextSound() { await audio.next(); say(`聲音：${SOUND[audio.state]}`); } $('#sound').onclick = nextSound; addEventListener('click', (e) => { if (e.target.closest?.('button')) audio.tap(); });
 const today = () => { const d = new Date(); return [(d.getDay() + 6) % 7, d.getHours() * 60 + d.getMinutes()]; };
 $('#now').onclick = () => jump(...today());
 let hudMin = -1;
@@ -112,7 +117,7 @@ function cards() { const pet = reg.pets[Math.floor((petTurn += 1 / 60) / 4) % re
 
 // ---- 走動 ----
 const keys = new Set(), KEY = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', KeyQ: 'tl', KeyE: 'tr' };
-addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'Escape') planner.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
+addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextSound(); if (e.code === 'Escape') planner.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
 addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
 const stick = { x: 0, y: 0, id: null };
 $('#stick').addEventListener('pointerdown', (e) => { stick.id = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); moveStick(e); });
@@ -188,6 +193,7 @@ function step(now) {
   // 窗簾照作息開合；用手點過的，維持到作息裡下一次開合為止
   for (const id in reg.curtains) { const c = reg.curtains[id].userData, on = life.curtainOpen(id); if (c.byHand !== undefined && on !== c.auto) c.byHand = undefined; const to = (c.byHand ?? on) ? 1 : 0; if (c.k === to) continue; const d = to - c.k; c.k = snapped || calm ? to : c.k + Math.sign(d) * Math.min(Math.abs(d), (dt * (clock.playing ? Math.max(1, clock.rate ** 0.62) : 1)) / 1.3); c.slide(c.k * c.k * (3 - 2 * c.k)); dirty = true; }
   if (!calm) { for (const s of reg.spins) s.obj.rotation[s.axis] += s.speed * dt; reg.clouds.rotation.y = t * 0.006; for (const f of reg.garden) f(t, clock.min); for (const p of reg.pets) p.update(dt, t, clock.min); }
+  audio.update({ camera, mode, stand: eye, bob, jumped: snapped });
   if (reg.moved) { reg.moved = false; dirty = true; }
   if (dirty) { renderer.shadowMap.needsUpdate = true; dirty = false; }
   renderer.render(scene, camera);
@@ -206,6 +212,6 @@ function step(now) {
 }
 // 開場：今天的現在；如果全家都睡了或出門了，就跳到下一個有人活動的時刻
 { let [d, m] = today(); const awake = () => FAMILY.some((f) => !['sleep', 'out'].includes(ACTS[actAt(f.id, d, m).act].kind)); for (let i = 0; i < 288 && !awake(); i++) { m += 5; if (m >= 1440) { m -= 1440; d = (d + 1) % 7; } } life.seek(d, m); }
-resize(); setRate(0); setPlay(true); setMode('model', null, true); reframe(); hud(true);
+resize(); setRate(0); setPlay(true); setMode('model', null, true); reframe(); hud(true); if (audio.asleep) say('點一下畫面，就會有聲音');
 renderer.setAnimationLoop(step);
-window.home = { setMode, ROOMS, eye, hit, renderer, reg, life, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };
+window.home = { setMode, ROOMS, eye, hit, renderer, camera, reg, life, audio, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };
