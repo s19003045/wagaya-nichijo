@@ -33,7 +33,8 @@ const HIT = {
   page: [() => { const l = low(4200), h = high(900); return paint(0.42, (t, d) => h(l(white())) * (bump(t, 0, 0.2, 0.09) * 0.6 + bump(t, 0.17, d, 0.1))); }, 0.17],
   clink: [() => { const a = osc(), b = osc(), c = osc(); return paint(0.3, (t) => (a(2150) + b(3480) * 0.6 + c(5230) * 0.25) * 0.5 * Math.exp(-t * 26) * Math.min(1, t / 0.001)); }, 0.13],
   whisk: [() => { const h = high(1800); return paint(0.11, (t, d) => h(white()) * Math.sin((Math.PI * t) / d) ** 2); }, 0.09],
-  cloth: [() => { const l = low(2200), h = high(300); return paint(0.36, (t, d) => h(l(white())) * Math.sin((Math.PI * t) / d) * (0.6 + 0.4 * Math.sin(PI2 * 9 * t))); }, 0.2],
+  // 布料：兩下慢慢拂過的悶悶窸窣，加一點布團落下的低音；濾掉尖的高頻，才不會變成「刷」
+  cloth: [() => { const l1 = low(850), l2 = low(1000), h = high(170), body = low(210), w = low(9); return paint(0.75, (t) => { const x = white(), rub = Math.max(0, 0.6 + w(white()) * 14); return h(l2(l1(x))) * (bump(t, 0, 0.42, 0.18) + bump(t, 0.3, 0.75, 0.2) * 0.7) * rub * 2.2 + body(x) * bump(t, 0.1, 0.5, 0.16) * 0.9; }); }, 0.17],
   snore: [() => { const l = low(620), h = high(90), l2 = low(1300); return paint(2.7, (t) => h(l(white())) * bump(t, 0, 1.15, 0.35) * (0.45 + 0.55 * Math.max(0, Math.sin(PI2 * 27 * t))) * 2.4 + l2(white()) * bump(t, 1.5, 2.6, 0.4) * 0.32); }, 0.26],
   step: [() => { const a = osc(), l = low(900); return paint(0.12, (t) => (a(95 - 200 * t) * 0.8 + l(white()) * 0.8) * Math.exp(-t * 42) * Math.min(1, t / 0.004)); }, 0.17],
   thump: [() => { const a = osc(), l = low(420); return paint(0.55, (t) => (a(92 * Math.exp(-t * 3)) + l(white()) * 1.4 * Math.exp(-t * 18)) * Math.exp(-t * 9) * Math.min(1, t / 0.003)); }, 0.42],
@@ -49,14 +50,14 @@ const HIT = {
 // 姿勢 → 聲音。loop 是持續的；beat = [聲音, 最短間隔, 最長間隔]；burst 是連著幾下再停一下
 const SOUND = {
   brush: { loop: 'tap', k: 0.55 }, dishes: { loop: 'tap', beat: ['clink', 0.9, 2.4] }, water: { loop: 'trickle' }, pour: { loop: 'trickle', k: 0.7 }, stir: { loop: 'sizzle', beat: ['clink', 1.2, 3] }, dry: { loop: 'dryer' }, washer: { loop: 'washer' }, thaw: { loop: 'oven', end: 'ding' },
-  chop: { beat: ['chop', 0.2, 0.26], burst: [4, 7, 0.7, 1.3] }, whisk: { beat: ['whisk', 0.17, 0.2], burst: [8, 14, 0.5, 1] }, eat: { beat: ['clink', 1.6, 4.5] }, read: { beat: ['page', 7, 15] }, prone: { beat: ['page', 6, 13] },
+  chop: { beat: ['chop', 0.2, 0.26], burst: [4, 7, 0.7, 1.3] }, whisk: { beat: ['whisk', 0.17, 0.2], burst: [8, 14, 0.5, 1] }, eat: { beat: ['clink', 0.9, 2.8] }, read: { beat: ['page', 7, 15] }, prone: { beat: ['page', 6, 13] },
   write: { beat: ['pen', 0.18, 0.34], burst: [4, 10, 0.8, 2.6] }, craft: { beat: ['pen', 0.5, 1.4] }, type: { beat: ['key', 0.07, 0.17], burst: [5, 18, 0.4, 1.8] }, sitType: { beat: ['key', 0.09, 0.22], burst: [4, 12, 0.5, 2] }, laptop: { beat: ['key', 0.08, 0.2], burst: [4, 14, 0.5, 2.2] },
-  bagging: { beat: ['cloth', 0.9, 1.9] }, hang: { beat: ['cloth', 1.3, 2.6] }, fold: { beat: ['cloth', 1.2, 2.4] }, stow: { beat: ['cloth', 1.6, 3] }, jog: { beat: ['step', 0.35, 0.37] }, toilet: { end: 'flush' },
+  bagging: { beat: ['cloth', 1.8, 3.4] }, hang: { beat: ['cloth', 2.2, 4] }, fold: { beat: ['cloth', 2, 3.6] }, stow: { beat: ['cloth', 2.2, 4] }, jog: { beat: ['step', 0.35, 0.37] }, toilet: { end: 'flush' },
 };
 
 export function effects(ctx, out, { life, reg }) {
   const store = new Map(), get = (key, make) => { let b = store.get(key); if (!b) { const d = make(); b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); store.set(key, b); } return b; };
-  const v = new THREE.Vector3(), loops = new Map(), was = new Map(), wait = new Map(); let cam = null, inside = false, eye = null, busy = 0, ears = null, steps = 0, piano = 0;
+  const v = new THREE.Vector3(), loops = new Map(), was = new Map(), wait = new Map(), taken = new Map(); let cam = null, inside = false, eye = null, busy = 0, ears = null, steps = 0, piano = 0;
   // 這個位置聽起來多大聲、偏哪一邊。走進去時看距離與是不是同一間；其他時候看鏡頭多近
   function hear(x, z) {
     let g; if (inside) { const d = Math.hypot(x - eye.x, z - eye.z); g = Math.min(1, (1.6 / Math.max(0.1, d)) ** 1.2) * (life.roomOf({ x, z }) === ears ? 1 : 0.4); }
@@ -73,6 +74,9 @@ export function effects(ctx, out, { life, reg }) {
   function update({ camera, mode, stand, bob, jumped }) {
     cam = camera; inside = mode === 'walk'; eye = stand; ears = inside ? life.roomOf(eye) : null; const now = ctx.currentTime, want = new Map(); piano = 0;
     const add = (kind, x, z, k = 1) => { const [g, pan] = hear(x, z), o = want.get(kind); if (!o || o[0] < g * k) want.set(kind, [g * k, pan]); };
+    // 幾個人同時做一樣的事時輪流發聲：人越多每個人隔越久，加起來和一個人差不多。打呼和腳步各有各的節奏，不用輪
+    const beatOf = (w) => (w.away || w.walking || w.fall < 1 ? null : SOUND[w.def.pose]?.beat), group = (w, name) => (name === 'step' ? '' : name + (inside ? life.roomOf(w) : '')), crowd = {};
+    for (const w of life.people) { const b = beatOf(w), g = b && group(w, b[0]); if (g) crowd[g] = (crowd[g] ?? 0) + 1; }
     for (const w of life.people) {
       const { id, x, z } = w, still = !w.away && !w.walking && w.fall >= 1, pose = still ? w.def.pose : '', s = still ? SOUND[pose] : null, before = was.get(`p-${id}`);
       if (changed(`p-${id}`, pose) && !jumped && SOUND[before]?.end) at(SOUND[before].end, x, z, 1, 1);
@@ -87,7 +91,15 @@ export function effects(ctx, out, { life, reg }) {
       const opens = still && w.here > 0.2 && w.def.opens?.length ? w.def.opens[0] : ''; if (changed(`o-${id}`, opens) && opens && !jumped) at(opens === 'shower' ? 'curtain' : 'drawer', x, z);
       // 打呼與一下一下的動作
       const snore = still && life.textOf(w) === '打呼中', beat = snore ? ['snore', 3.5, 4.1] : s?.beat, key = beat ? beat[0] + id : ''; if (changed(`b-${id}`, key)) wait.set(id, [now + (snore ? 0.6 : rnd(0.2, 0.8)), 0]);
-      if (beat) { const q = wait.get(id) ?? wait.set(id, [now + 0.3, 0]).get(id); if (now >= q[0]) { at(beat[0], x, z, 1, snore && id === 'mom' ? 1.22 : undefined); let gap = rnd(beat[1], beat[2]); if (!snore && s.burst) { if (q[1] <= 0) q[1] = Math.round(rnd(s.burst[0], s.burst[1])); if (--q[1] <= 0) gap = rnd(s.burst[2], s.burst[3]); } q[0] = now + gap; } }
+      if (beat) {
+        const q = wait.get(id) ?? wait.set(id, [now + 0.3, 0]).get(id), g = snore ? '' : group(w, beat[0]), n = crowd[g] ?? 1, held = taken.get(g);
+        if (now >= q[0] && g && held && held.id !== id && now < held.until) q[0] = held.until + rnd(0, 0.4);
+        else if (now >= q[0]) {
+          at(beat[0], x, z, 1, snore && id === 'mom' ? 1.22 : undefined); let gap = rnd(beat[1], beat[2]), until = now + beat[1];
+          if (!snore && s.burst) { const [a, b, c, d] = s.burst; if (q[1] <= 0) q[1] = Math.round(rnd(a, b)); if (--q[1] <= 0) { gap = rnd(c, d) * n + ((n - 1) * (a + b) * (beat[1] + beat[2])) / 4; until = now + c * 0.6; } else until = now + gap + 0.15; } else gap *= n;
+          q[0] = now + gap; if (g) taken.set(g, { id, until });
+        }
+      }
     }
     const b = life.robot; if (b.cleaning) add('vacuum', b.x, b.z); if (changed('robot', b.cleaning) && !jumped) at('hello', b.x, b.z, 1, b.cleaning ? 1 : 0.8);
     // 倉鼠很小聲，走近籠子才聽得到
