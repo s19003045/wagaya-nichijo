@@ -1,0 +1,96 @@
+// 每個活動：在哪裡做、什麼姿勢、拿什麼。
+// spot = [站位x, 站位z, 走到這裡再就位的 x, z, 朝向]；朝向 S=0 E=90 N=180 W=-90 度
+const S = 0, E = Math.PI / 2, N = Math.PI, W = -Math.PI / 2;
+
+// 餐桌座位、床位、書桌固定給各人。孩子房面向窗戶時左床是小春、右床是小夏；書房面向書桌時左邊（靠門）是小夏、右邊是小春
+const SEAT = { dad: [1.2, 0.5, 0.92, 0.98, E], mom: [1.42, 1.2, 1.42, 1.62, N], haru: [1.92, 1.2, 1.92, 1.62, N], natsu: [2.42, 1.2, 2.42, 1.64, N], umi: [3.02, 1.06, 2.96, 1.56, W] };
+export const BED = { y: 0.37, dad: [1.8, 4.72, 1.2, 4.75, S], mom: [2.82, 4.72, 3.4, 5.0, S], haru: [0.6, -2.5, 1.27, -2.25, N], natsu: [3.08, -1.9, 2.42, -1.12, N], umi: [2.16, -3.02, 2.2, -2.4, W] };
+const DESK = { mom: [3.69, 4.64, 3.52, 5.08, N], haru: [-2.2, -0.78, -2.1, -1.4, W], natsu: [-1.66, -0.9, -1.2, -1.2, S] };
+const PC = [3.16, 0.94, 3.0, 1.56, N]; // 客廳雙螢幕電腦前的綠色椅子
+const DOOR = [[-0.9, 5.3, -0.9, 3.2, S]];
+// 坐在小春的床邊；主臥室則是坐在床尾（鋼琴與床之間），爸爸站著很快吹完
+const BEDSIDE = [0.9, -2.12, 1.32, -2.0, E], FOOT = [2.5, 5.62, 2.2, 5.98, S];
+
+export const ROOM_OF = (x, z) => (z > 3.75 && x > 0 ? 'piano' : z < 0 ? (x > 0 ? 'bedroom' : x > -3.1 ? 'study' : z < -1.9 ? 'balcony' : 'kitchen') : x < -4.15 && z > 1.35 ? 'bath' : x < -3.1 ? 'kitchen' : x < -1.5 ? 'bar' : 'living');
+
+// soil：盆土高；canY：澆水壺高（要高過窗台）；reach：手伸出窗外多遠；room：這裡的窗簾會先拉開
+const water = (spot, soil, canY, reach, room) => ({ spots: [spot], pose: 'water', props: ['can', 'drops'], kind: 'home', waterY: soil, canY, reach, curtain: room && [room, true] });
+const drawShut = (spot, room) => ({ spots: [spot], pose: 'stand', props: [], kind: 'home', curtain: [room, false] });
+// 外出：out 是人不在時顯示的字（可以依時刻變化）；pack：背背包；via：先繞去拿東西；home：回家時手上拿著
+// work：換上上班的短袖長褲；shut：做這件事時關上哪扇門；dim：半夜起來只開小燈，0 是不開燈
+const away = (out, o = {}) => ({ spots: DOOR, pose: 'stand', props: [], kind: 'out', out, ...o });
+const church = (m) => (m < 855 ? '去教會' : m < 870 ? '在教會' : m < 960 ? '在教會主日崇拜' : '在教會');
+const cook = { spots: [[-4.5, -1.0, -4.5, -0.9, N]], pose: 'stir', props: ['wok', 'spatula', 'apron'], kind: 'cook' };
+// opens：做這件事時會打開（或關上）哪扇門；carry：接著去料理時手上端著；bring：走過來時手上拿著；bench：用到哪張琴椅
+export const ACTS = {
+  睡覺: { by: BED, pose: 'sleep', props: ['blanket'], kind: 'sleep', dim: 0, y: { dad: 0.5, mom: 0.5, haru: 0.45, natsu: 0.44, umi: 0.37 } },
+  睡到床下: { by: { umi: [1.88, -2.12, 1.95, -1.8, W] }, pose: 'messy', props: [], kind: 'sleep', dim: 0, y: { umi: 0.01 }, floor: true },
+  小腿抽筋: { by: { dad: [0.98, 4.86, 1.15, 4.78, S], natsu: [1.72, -1.28, 2.0, -1.12, W] }, pose: 'calf', props: ['pain'], kind: 'night', dim: 0.45 },
+  腳趾抽筋: { by: { dad: [0.98, 4.86, 1.15, 4.78, S], natsu: [1.72, -1.28, 2.0, -1.12, W] }, pose: 'toes', props: ['pain'], kind: 'night', dim: 0.45 },
+  跟倉鼠玩: { by: { natsu: [1.95, -0.95, 1.95, -1.05, S] }, pose: 'pet', props: ['seed'], kind: 'hobby', dim: 0.6, pets: true },
+  盥洗: { spots: [[-4.68, 2.13, -4.6, 2.24, N], [-3.72, 2.6, -3.7, 2.3, S]], pose: 'brush', props: ['brush'], kind: 'care' },
+  上廁所: { spots: [[-5.42, 2.5, -4.75, 2.45, E]], pose: 'toilet', props: [], kind: 'care', shut: '浴室門' },
+  洗澡: { spots: [[-4.95, 3.3, -4.75, 2.72, S]], pose: 'stand', props: [], kind: 'care', shut: '浴室門', opens: ['shower'] },
+  '吹頭髮（小春床邊）': { spots: [BEDSIDE], pose: 'dry', props: ['dryer', 'wind', 'towel'], kind: 'care', seat: 0.55 },
+  '吹頭髮（主臥室）': { by: { dad: [1.98, 6.0, 1.98, 5.98, E], mom: FOOT, haru: FOOT, natsu: FOOT }, pose: 'dry', props: ['dryer', 'wind', 'towel'], kind: 'care', seat: { mom: 0.58, haru: 0.58, natsu: 0.58 } },
+  換衣服: { spots: [[1.0, 5.18, 1.05, 5.12, W]], pose: 'change', props: ['poof'], kind: 'care', opens: ['closet'] },
+  準備早餐: { spots: [[-2.32, 1.95, -2.42, 1.95, E], [-4.98, -0.82, -4.75, -0.75, W]], pose: 'chop', props: ['toast', 'knife'], kind: 'cook', tops: [1.05, 0.85] },
+  吃早餐: { by: SEAT, pose: 'eat', props: ['bread'], kind: 'meal', chair: ['mom', 'haru'] },
+  拿食材: { spots: [[-0.36, -2.4, -0.7, -2.2, N]], pose: 'fetch', props: ['basket'], kind: 'cook', opens: ['fridge', 'freezer'], carry: 'basket' },
+  水波爐退冰: { spots: [[-2.6, 2.93, -2.45, 2.75, -0.62]], pose: 'thaw', props: ['meat'], kind: 'cook', opens: ['oven'], wait: 2.6, carry: 'basket' },
+  準備中餐: cook,
+  吃中餐: { by: SEAT, pose: 'eat', props: ['rice'], kind: 'meal', chair: ['mom', 'haru'] },
+  準備晚餐: { ...cook },
+  幫忙煮飯: { spots: [[-4.98, -0.78, -4.75, -0.6, W]], pose: 'chop', props: ['veg', 'knife', 'apron'], kind: 'cook', tops: [0.85] },
+  吃晚餐: { by: SEAT, pose: 'eat', props: ['rice'], kind: 'meal', chair: ['mom', 'haru'] },
+  // 大家轉頭看客廳電腦播的影片，小海直接把椅子轉向螢幕
+  邊看影片邊吃晚餐: { by: { ...SEAT, umi: [3.16, 0.98, 3.0, 1.56, N] }, pose: 'eat', props: ['rice'], kind: 'meal', chair: ['mom', 'haru'], watch: true, screen: 'video', gaze: { dad: 0.2, mom: -1.05, haru: -0.88, natsu: -0.62, umi: 0.02 } },
+  洗碗: { spots: [[-5.03, -0.3, -4.8, -0.3, W]], pose: 'dishes', props: ['plate', 'suds', 'apron'], kind: 'chore' },
+  上班: away('在公司', { pack: true, work: true }),
+  上學: away('在學校', { pack: true }),
+  上教會: away(church),
+  '去文具店買文具': away('去文具店買文具', { home: 'shop' }),
+  外出運動: away('外出運動'),
+  去跳舞運動: away('去跳舞運動'),
+  外出採買: away('外出採買', { home: 'grocery' }),
+  冰箱放食材: { spots: [[-0.36, -2.4, -0.7, -2.2, N]], pose: 'fetch', props: ['grocery'], kind: 'chore', opens: ['fridge'], bring: 'grocery' },
+  倒垃圾: away('去回收室倒垃圾', { via: [-5.16, 0.5, 'trash'], kind: 'out' }),
+  手沖咖啡: { spots: [[-2.32, 2.5, -2.42, 2.5, E]], pose: 'pour', props: ['dripper', 'kettle'], kind: 'cook' },
+  讀經: { by: { dad: SEAT.dad, mom: DESK.mom }, pose: 'read', props: ['bible'], kind: 'read' },
+  禱告: { by: { dad: SEAT.dad, mom: DESK.mom }, pose: 'pray', props: ['bible'], kind: 'read' },
+  拉筋: { spots: [[0.0, 1.12, -0.2, 1.75, E]], pose: 'stretch', props: [], kind: 'sport' },
+  超慢跑: { spots: [[0.1, 1.12, 0.1, 1.7, E]], pose: 'jog', props: [], kind: 'sport' },
+  伏地挺身: { spots: [[-0.1, 1.12, -0.2, 1.75, E]], pose: 'pushup', props: [], kind: 'sport' },
+  引體向上: { spots: [[0.7, 3.44, 0.7, 3.05, N]], pose: 'pullup', props: [], kind: 'sport' },
+  開發軟體: { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'type', props: [], kind: 'screen', screen: 'code' },
+  '看 YouTube': { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'watch', props: [], kind: 'screen', screen: 'video' },
+  '澆花（客廳）': water([3.74, 1.5, 3.5, 1.5, E], 1.12, 1.33, 0.12),
+  '澆花（小孩們的臥室）': water([1.24, -3.05, 1.26, -2.3, N], 1.12, 1.37, 0.13, 'bedroom'),
+  '澆花（主臥室）': water([3.74, 5.36, 3.4, 5.4, E], 1.0, 1.26, 0.12, 'piano'),
+  '澆花（後陽台）': water([-3.86, -2.74, -3.65, -2.4, N], 1.18, 1.32, 0.08),
+  '收窗簾（小孩們的臥室）': drawShut([1.24, -3.0, 1.26, -2.3, N], 'bedroom'),
+  '收窗簾（主臥室）': drawShut([3.7, 5.2, 3.4, 5.4, E], 'piano'),
+  寫日記: { by: { dad: SEAT.dad }, pose: 'write', props: ['journal'], kind: 'read' },
+  寫日誌: { by: { dad: SEAT.dad }, pose: 'write', props: ['journal'], kind: 'read' },
+  看書: { by: { ...DESK, dad: SEAT.dad }, pose: 'read', props: ['novel'], kind: 'read' },
+  用筆電: { by: { mom: DESK.mom }, pose: 'laptop', props: ['laptop'], kind: 'screen' },
+  讀書: { by: DESK, pose: 'write', props: ['workbook'], kind: 'read' },
+  做手工藝: { by: DESK, pose: 'craft', props: ['craft', 'scissors'], kind: 'hobby' },
+  滑手機: { by: DESK, pose: 'phone', props: ['phone'], kind: 'screen' },
+  用平板: { by: DESK, pose: 'tablet', props: ['tablet'], kind: 'screen' },
+  '彈鋼琴（主臥室）': { spots: [[2.75, 6.07, 2.2, 6.02, S]], pose: 'piano', props: ['notes'], kind: 'hobby', bench: 'piano' },
+  '彈鋼琴（小孩們的臥室）': { spots: [[3.0, -0.67, 2.46, -0.78, S]], pose: 'piano', props: ['notes'], kind: 'hobby', bench: 'kids' },
+  衣服裝洗衣袋: { spots: [[-0.1, 2.35, -0.3, 2.0, E], [0.84, 2.35, 0.9, 2.0, W], [0.37, 2.82, 0.1, 2.85, N]], pose: 'bagging', props: ['hamper', 'netbag', 'sock'], kind: 'chore', together: true },
+  開洗衣機: { spots: [[-4.92, -2.5, -4.6, -2.45, W]], pose: 'washer', props: ['netbag'], kind: 'chore', bring: 'netbag' },
+  晾衣服: { spots: [[-4.9, -2.5, -4.75, -2.42, N], [-4.33, -2.5, -4.3, -2.42, N], [-3.78, -2.5, -3.75, -2.42, N]], pose: 'hang', props: ['wet'], kind: 'chore', hang: 1 },
+  收衣服: { spots: [[-4.5, -2.5, -4.4, -2.45, N]], pose: 'hang', props: ['wet'], kind: 'chore', hang: -1 },
+  摺衣服: { spots: [[2.5, 5.6, 2.2, 5.98, S]], pose: 'fold', props: ['hamper', 'folded', 'cloth'], kind: 'chore', bring: 'hamper' },
+  收進衣櫃: { spots: [[1.0, 6.12, 1.02, 5.95, W]], pose: 'stow', props: ['folded'], kind: 'chore', opens: ['wardrobe'], bring: 'folded' },
+  做烘焙: { spots: [[-2.32, 2.25, -2.42, 2.25, E], [-2.32, 1.75, -2.42, 1.75, E]], pose: 'whisk', props: ['cookies', 'whisk', 'apron'], kind: 'cook' },
+  泡茶: { spots: [[-2.32, 2.5, -2.42, 2.5, E]], pose: 'pour', props: ['tea', 'teapot'], kind: 'cook' },
+  '寫 Scratch 遊戲': { by: { umi: PC }, pose: 'sitType', props: [], kind: 'screen', screen: 'scratch', pc: true },
+  '看 chat': { by: { umi: PC }, pose: 'sitType', props: [], kind: 'screen', screen: 'chat', pc: true },
+  用客廳電腦: { by: { mom: PC, natsu: PC, haru: PC }, pose: 'sitType', props: [], kind: 'screen', screen: 'web', pc: true },
+  看雜誌: { by: { umi: [2.02, -3.02, 2.2, -2.4, E] }, pose: 'prone', props: ['magazine'], kind: 'read', y: { umi: 0.37 } },
+};
+export const KINDS = { sleep: ['休息', '#b9c3ea'], night: ['半夜抽筋', '#f3a0a8'], care: ['盥洗・更衣', '#a9dde6'], cook: ['料理', '#f7b98c'], meal: ['用餐', '#f9d774'], out: ['外出', '#d8cfc0'], read: ['閱讀・讀經', '#a8d8a0'], hobby: ['手工藝・鋼琴', '#f3add0'], screen: ['電腦・手機', '#c9b3ec'], sport: ['運動', '#f39c94'], chore: ['家事', '#cbd667'], home: ['澆花・窗簾', '#7fc99a'] };

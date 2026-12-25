@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>我が家の日常 in Tainan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 16 16 5l12 11v11H4z' fill='%23f6d9a8' stroke='%234b342b' stroke-width='2.5' stroke-linejoin='round'/><path d='M13 27v-7h6v7' fill='%23d9544d' stroke='%234b342b' stroke-width='2.5'/></svg>" />
+</head>
+<body>
+  <canvas id="scene" aria-label="我が家の日常 in Tainan 3D 模型"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header>
+    <h1 class="sign" lang="ja">我が家の日常 in Tainan</h1>
+    <div id="family" role="group" aria-label="家人"></div>
+  </header>
+
+  <div class="modes" role="group" aria-label="檢視方式">
+    <button data-mode="model" aria-pressed="true">模型</button>
+    <button data-mode="plan" aria-pressed="false">平面圖</button>
+    <button data-mode="walk" aria-pressed="false">走進去</button>
+  </div>
+
+  <div class="dock">
+    <section id="sheet" aria-label="作息表" hidden>
+      <div class="top"><h2></h2><div class="who" role="group" aria-label="看誰的作息"></div><button class="close" aria-label="關閉作息表">✕</button></div>
+      <div class="scroll"><div class="grid"></div></div>
+      <div class="legend"></div>
+    </section>
+    <nav id="rooms" aria-label="房間"></nav>
+    <div class="time">
+      <button id="play" aria-label="暫停"></button>
+      <button id="rate" aria-label="時間速度"></button>
+      <output id="clock"></output>
+      <input id="slider" type="range" min="0" max="1439" step="1" aria-label="時刻" />
+      <div id="days" role="group" aria-label="星期"></div>
+      <button id="now">現在</button>
+      <button id="plan-btn" aria-expanded="false" aria-controls="sheet">作息表</button>
+    </div>
+  </div>
+
+  <canvas id="map" width="300" height="300" aria-hidden="true"></canvas>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <p id="hint" role="status"></p>
+  <div id="fade"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
