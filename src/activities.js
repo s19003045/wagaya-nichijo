@@ -39,7 +39,7 @@ const serve = (id, { helpers, seat }) => { const rest = ['soup', 'rice', 'greens
 const assist = (id, { seat }) => [...carry(id, HELP[id]), ...sitDown(id, seat)];
 const church = (m) => (m < 855 ? '去教會' : m < 870 ? '在教會' : m < 960 ? '在教會主日崇拜' : '在教會');
 const STAND_EAT = { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'standEat', props: ['rice', 'side'], kind: 'meal', screen: 'video', via: [1.98, 1.13, 'on-meal'] };
-// 這個家重視的時刻：value 對應 values.js；host 是大人，會拍拍孩子的肩膀；cups 是杯子放在餐桌上
+// 一家人相處的時刻：value 是哪一種（couple 談心、child 單獨聊天、game 桌遊）；host 是大人，會拍拍孩子的肩膀；cups 是杯子放在餐桌上
 const sideBy = (kid) => ({ by: { dad: ASIDE[kid][0], mom: ASIDE[kid][0] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE[kid], host: true, value: 'child', kid }), beside = { by: { haru: ASIDE.haru[1], natsu: ASIDE.natsu[1], umi: ASIDE.umi[1] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE, value: 'child' };
 const cook = { spots: [[-4.5, -1.0, -4.5, -0.9, N]], pose: 'stir', props: ['wok', 'spatula', 'apron'], kind: 'cook' };
 // opens：做這件事時會打開（或關上）哪扇門；carry：接著去料理時手上端著；bring：走過來時手上拿著；bench：用到哪張琴椅

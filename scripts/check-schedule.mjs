@@ -1,7 +1,7 @@
 // 檢查作息資料：活動名稱、時間順序、站位不重疊、浴室一次一人，以及幾件互相接續的事有沒有排對
 import { WEEK, SNORE, FAMILY, DAYS, blocks, toText, toMin } from '../src/schedule.js';
 import { ACTS, SHOE_SEAT, ROOM_OF } from '../src/activities.js';
-import { MOMENTS, VALUES, totals } from '../src/values.js';
+import { MOMENTS, NAMES, summary } from './moments.mjs';
 import { X, Z, YARD } from '../src/plan.js';
 import { sideOf } from '../src/night.js';
 const bad = [], need = (ok, msg) => ok || bad.push(msg), ALL = [0, 1, 2, 3, 4, 5, 6], KIDS = ['haru', 'natsu', 'umi'], NAME = Object.fromEntries(FAMILY.map((f) => [f.id, f.name]));
@@ -44,7 +44,7 @@ if (!bad.length) for (const id of ['dad', 'mom']) SNORE[id].forEach((l, d) => l.
 if (!bad.length) {
 for (const d of ALL) need(MOMENTS.some((m) => m.day === d && m.value === 'couple' && m.who.join() === 'dad,mom' && m.to - m.from >= 15), `週${DAYS[d]} 爸爸媽媽沒有坐下來談心`);
 for (const m of MOMENTS) {
-  const D = `${at(m.day, m.from)} ${VALUES.find((v) => v.id === m.value).name}`; if (m.value === 'couple') need(m.who.join() === 'dad,mom', `${D}：兩個人的時間沒有對上`); if (m.value === 'game') need(m.who.length === 5, `${D}：不是全家都在`); if (m.value !== 'child') continue;
+  const D = `${at(m.day, m.from)} ${NAMES[m.value]}`; if (m.value === 'couple') need(m.who.join() === 'dad,mom', `${D}：兩個人的時間沒有對上`); if (m.value === 'game') need(m.who.length === 5, `${D}：不是全家都在`); if (m.value !== 'child') continue;
   const big = m.who.filter((id) => !KIDS.includes(id)), kid = m.who.filter((id) => KIDS.includes(id)); if (big.length !== 1 || kid.length !== 1) { bad.push(`${D}：應該是一個大人陪一個孩子，現在是 ${m.who.map((id) => NAME[id]).join('、')}`); continue; }
   const act = (id) => blocks(id, m.day).find((b) => b.from === m.from).act; need(ACTS[act(big[0])].kid === kid[0] && act(kid[0]).includes(NAME[big[0]]), `${D}：${NAME[big[0]]}和${NAME[kid[0]]}說的不是同一件事`); need(m.to - m.from >= 15, `${D}：時間太短`);
   const [x, z] = ACTS[act(kid[0])].by[kid[0]], room = ROOM_OF(x, z);
@@ -55,4 +55,4 @@ for (const k of KIDS) need(MOMENTS.filter((m) => m.value === 'child' && m.who.in
 for (const d of [5, 6]) need(MOMENTS.some((m) => m.day === d && m.value === 'game' && m.from >= 1080 && m.to - m.from >= 40), `週${DAYS[d]}晚上全家沒有一起玩桌遊`);
 }
 if (bad.length) { console.error([...new Set(bad)].slice(0, 60).join('\n')); process.exit(1); }
-console.log(`作息資料檢查通過：5 人 × 7 天\n重視的事：${VALUES.map((v) => `${v.name} ${totals(v.id).text}`).join('；')}`);
+console.log(`作息資料檢查通過：5 人 × 7 天\n相處時刻：${summary()}`);
