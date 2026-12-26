@@ -8,6 +8,8 @@ import { buildRooms } from './rooms.js';
 import { makeLife } from './life.js';
 import { makeDaylight } from './daylight.js';
 import { makePlanner } from './planner.js';
+import { makeCherish, FACE } from './cherish.js';
+import { lead } from './values.js';
 import { DAYS, FAMILY, actAt, blocksOf, toText } from './schedule.js';
 import { ACTS } from './activities.js';
 import { makeAudio } from './audio.js';
@@ -77,7 +79,7 @@ for (const r of named) {
 }
 $$('.modes button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode, b.dataset.mode === 'walk' ? room : null)));
 for (const w of life.people) {
-  const ch = w.name.at(-1), b = document.createElement('button'); b.dataset.who = w.id; b.style.setProperty('--c', w.color); b.setAttribute('aria-pressed', false);
+  const ch = FACE(w), b = document.createElement('button'); b.dataset.who = w.id; b.style.setProperty('--c', w.color); b.setAttribute('aria-pressed', false);
   const i = document.createElement('i'), n = document.createElement('b'), s = document.createElement('small'); i.textContent = ch; n.textContent = w.name; b.append(i, n, s); b.onclick = () => visit(w, true); $('#family').append(b); w.card = b; w.note = s;
   w.tag = document.createElement('span'); w.tag.className = 'p'; w.tag.dataset.i = ch; w.tag.style.setProperty('--c', w.color); w.tag.append((w.word = document.createElement('em'))); $('#labels').append(w.tag);
 }
@@ -92,13 +94,20 @@ for (const p of reg.pets) { p.tag = document.createElement('span'); p.tag.classN
 // ---- 時間 ----
 const RATES = [[1, '1 倍'], [4, '4 倍'], [15, '15 倍']]; let ri = 0;
 const planner = makePlanner($('#sheet'), clock, (id, day, min) => { jump(day, min); const w = life.by[id]; if (mode === 'walk') setMode('model'); setTimeout(() => (w.away ? say(`${w.name}${life.outText(w)}`) : visit(w)), mode === 'walk' ? 320 : 30); });
+// 我們重視的事：點了就跳到那一刻，鏡頭靠近正在說話或玩桌遊的人
+const cherish = makeCherish($('#values'), $('#moment'), clock, (m, here) => { closeSheet(); if (!here) jump(m.day, m.from + Math.min(4, (m.to - m.from) / 3)); const w = life.by[lead(m)], near = life.people.filter((p) => m.who.includes(p.id) && !p.away); if (near.length < 2) return visit(w); if (mode === 'walk') { const [cx, cz] = middle(near), s = groupSpot(near, cx, cz); return s ? cutFade(() => aim(s[0], s[1], cx, cz, near.length > 2 ? -0.3 : -0.24)) : visit(w); } room = null; $$('#rooms button').forEach((b) => b.setAttribute('aria-current', false)); setFollow(w); fly(mode === 'plan' ? personPose(w) : groupPose(near)); });
+const middle = (ws) => [0, 1].map((i) => ws.reduce((s, w) => s + w.spot[i], 0) / ws.length);
+// 走進去看時站在哪裡：看得到最多張臉、又不會貼在誰的背後
+function groupSpot(ws, cx, cz) { let best = null, top = -9; const here = roomAt(cx, cz); for (let i = 0; i < 36; i++) for (const d of [1, 1.25, 1.5, 1.8, 2.1]) { const a = (i / 36) * 6.283, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (hit(x, z) || roomAt(x, z) !== here || !sees(x, z, cx, cz)) continue; let s = d * 0.15; for (const w of ws) { const px = x - w.spot[0], pz = z - w.spot[1], q = Math.hypot(px, pz); s += (Math.sin(w.spot[4]) * px + Math.cos(w.spot[4]) * pz) / q / ws.length; if (q < 0.75) s -= 1.2; const t = Math.max(0, Math.min(1, ((w.spot[0] - x) * (cx - x) + (w.spot[1] - z) * (cz - z)) / (d * d))), off = Math.hypot(x + (cx - x) * t - w.spot[0], z + (cz - z) * t - w.spot[1]); if (ws.length > 2 && t < 0.8) s -= Math.max(0, 0.45 - off) * 3; } if (s > top) { top = s; best = [x, z]; } } return best; }
+function groupPose(ws) { const n = ws.length, [x, z] = middle(ws), a = Math.atan2(ws.reduce((s, w) => s + Math.sin(w.spot[4]), 0), ws.reduce((s, w) => s + Math.cos(w.spot[4]), 0)), k = Math.sqrt(fit()), b = n > 2 ? 2.7 : Math.max(-0.95, Math.min(0.95, a + 0.35)), d = n > 2 ? 2.7 : 2.5; return { p: [x + Math.sin(b) * d * k, (n > 2 ? 3.4 : 2.9) * k, z + Math.cos(b) * d * k], t: [x, 0.8, z], fov: 36 }; }
 function jump(day, min) { life.seek(day, min); snapLight = true; dirty = true; hud(true); }
 function setPlay(on) { clock.playing = on; $('#play').classList.toggle('on', on); $('#play').setAttribute('aria-label', on ? '暫停' : '播放'); }
 function setRate(i) { ri = i % RATES.length; clock.rate = RATES[ri][0]; $('#rate').textContent = RATES[ri][1]; }
 DAYS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d; b.setAttribute('aria-label', `週${d}`); b.onclick = () => jump(i, clock.min); $('#days').append(b); });
 $('#play').onclick = () => setPlay(!clock.playing); $('#rate').onclick = () => setRate(ri + 1); $('#slider').oninput = (e) => jump(clock.day, +e.target.value);
-function closeSheet() { planner.close(); document.body.classList.remove('sheet'); $('#plan-btn').setAttribute('aria-expanded', false); }
-$('#plan-btn').onclick = () => { if (planner.isOpen) return closeSheet(); if (mode === 'walk') setMode('model'); planner.open(); document.body.classList.add('sheet'); $('#plan-btn').setAttribute('aria-expanded', true); }; $('#sheet .close').onclick = closeSheet;
+function closeSheet() { planner.close(); cherish.close(); $('#values-btn').setAttribute('aria-expanded', false); document.body.classList.remove('sheet'); $('#plan-btn').setAttribute('aria-expanded', false); }
+$('#plan-btn').onclick = () => { if (planner.isOpen) return closeSheet(); closeSheet(); if (mode === 'walk') setMode('model'); planner.open(); document.body.classList.add('sheet'); $('#plan-btn').setAttribute('aria-expanded', true); }; $('#sheet .close').onclick = closeSheet;
+$('#values-btn').onclick = () => { closeSheet(); cherish.open(); document.body.classList.add('sheet'); $('#values-btn').setAttribute('aria-expanded', true); $('#values .close').focus({ preventScroll: true }); }; $('#values .close').onclick = () => { closeSheet(); $('#values-btn').focus({ preventScroll: true }); };
 // 聲音按鈕輪流切換：音樂和音效 → 只有音效 → 靜音
 const SOUND = { all: '音樂和音效', fx: '只有音效', off: '靜音' };
 const audio = makeAudio({ life, reg }, (s) => { const b = $('#sound'); b.dataset.sound = s; b.setAttribute('aria-label', `聲音：${SOUND[s]}`); b.title = `聲音：${SOUND[s]}（按 M 切換）`; });
@@ -107,6 +116,7 @@ const today = () => { const d = new Date(); return [(d.getDay() + 6) % 7, d.getH
 $('#now').onclick = () => jump(...today());
 let hudMin = -1;
 function hud(force) {
+  cherish.update();
   const m = Math.floor(clock.min); if (m === hudMin && !force) return; hudMin = m;
   $('#clock').textContent = `週${DAYS[clock.day]} ${toText(m)}`; if (document.activeElement !== $('#slider') || !force) $('#slider').value = m; $('#slider').setAttribute('aria-valuetext', `週${DAYS[clock.day]} ${toText(m)}`);
   [...$('#days').children].forEach((b, i) => b.setAttribute('aria-pressed', i === clock.day)); if (planner.isOpen) planner.draw();
@@ -117,7 +127,7 @@ function cards() { const pet = reg.pets[Math.floor((petTurn += 1 / 60) / 4) % re
 
 // ---- 走動 ----
 const keys = new Set(), KEY = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', KeyQ: 'tl', KeyE: 'tr' };
-addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextSound(); if (e.code === 'Escape') planner.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
+addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextSound(); if (e.code === 'Escape') planner.isOpen || cherish.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
 addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
 const stick = { x: 0, y: 0, id: null };
 $('#stick').addEventListener('pointerdown', (e) => { stick.id = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); moveStick(e); });
@@ -186,7 +196,7 @@ function step(now) {
     if (follow) { if (follow.away) { say(`${follow.name}${life.outText(follow)}`); setMode(mode); } else { d3.set(follow.x, 0, follow.z).sub(lastAt); lastAt.add(d3); if (tween) { tween.b.p.add(d3); tween.b.t.add(d3); } else { camera.position.add(d3); orbit.target.add(d3); } } }
     orbit.update();
   }
-  const lift = follow && planner.isOpen ? $('#sheet').offsetHeight / 2 : 0; if (Math.abs(shift - lift) > 0.5) { shift += (lift - shift) * Math.min(1, dt * 8); if (Math.abs(shift - lift) <= 0.5) shift = lift; shift ? camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight) : camera.clearViewOffset(); }
+  const lift = !follow ? 0 : planner.isOpen ? $('#sheet').offsetHeight / 2 : cherish.isOpen ? $('#values').offsetHeight / 2 : 0; if (Math.abs(shift - lift) > 0.5) { shift += (lift - shift) * Math.min(1, dt * 8); if (Math.abs(shift - lift) <= 0.5) shift = lift; shift ? camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight) : camera.clearViewOffset(); }
   if (Math.abs(wallH - wallTo) > 0.002) { wallH += (wallTo - wallH) * Math.min(1, dt * 7); dirty = true; }
   cut.constant = wallH; reg.cap.position.y = wallH - 0.012; reg.cap.visible = mode !== 'walk'; reg.ceiling.visible = mode === 'walk'; reg.over.forEach((o) => (o.visible = mode === 'walk'));
   for (const g of reg.doors) { const d = g.userData.door; if (!d.moving) continue; const to = d.isOpen ? d.open : d.closed; g.rotation.y += (to - g.rotation.y) * Math.min(1, dt * 8); if (Math.abs(to - g.rotation.y) < 0.004) { g.rotation.y = to; d.moving = false; } dirty = true; }
@@ -214,4 +224,4 @@ function step(now) {
 { let [d, m] = today(); const awake = () => FAMILY.some((f) => !['sleep', 'out'].includes(ACTS[actAt(f.id, d, m).act].kind)); for (let i = 0; i < 288 && !awake(); i++) { m += 5; if (m >= 1440) { m -= 1440; d = (d + 1) % 7; } } life.seek(d, m); }
 resize(); setRate(0); setPlay(true); setMode('model', null, true); reframe(); hud(true); if (audio.asleep) say('點一下畫面，就會有聲音');
 renderer.setAnimationLoop(step);
-window.home = { setMode, ROOMS, eye, hit, renderer, camera, reg, life, audio, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };
+window.home = { setMode, ROOMS, eye, hit, renderer, camera, reg, life, audio, cherish, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };

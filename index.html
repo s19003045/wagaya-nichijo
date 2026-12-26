@@ -27,7 +27,12 @@
       <div class="scroll"><div class="grid"></div></div>
       <div class="legend"></div>
     </section>
-    <nav id="rooms" aria-label="房間"></nav>
+    <section id="values" aria-label="我們重視的事" hidden>
+      <div class="top"><h2><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.4C4.4 14.9 2.6 10.3 4 7.1 5.7 3.4 10 3.9 12 7.6c2-3.7 6.3-4.2 8-.5 1.4 3.2-.4 7.8-8 13.3Z" /></svg>我們重視的事</h2><button class="close" aria-label="關閉">✕</button></div>
+      <div class="list"></div>
+    </section>
+    <button id="moment" hidden><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.4C4.4 14.9 2.6 10.3 4 7.1 5.7 3.4 10 3.9 12 7.6c2-3.7 6.3-4.2 8-.5 1.4 3.2-.4 7.8-8 13.3Z" /></svg><span></span></button>
+    <nav id="rooms" aria-label="重視的事與房間"><button id="values-btn" aria-expanded="false" aria-controls="values"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.4C4.4 14.9 2.6 10.3 4 7.1 5.7 3.4 10 3.9 12 7.6c2-3.7 6.3-4.2 8-.5 1.4 3.2-.4 7.8-8 13.3Z" /></svg>我們重視的事</button></nav>
     <div class="time">
       <button id="play" aria-label="暫停"></button>
       <button id="rate" aria-label="時間速度"></button>

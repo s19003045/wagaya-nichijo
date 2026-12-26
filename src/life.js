@@ -6,6 +6,7 @@ import { makePerson } from './people.js';
 import { food } from './habits.js';
 import { playground } from './hamster.js';
 import { talks } from './talk.js';
+import { gameTable, aura } from './together.js';
 import { makeNav } from './nav.js';
 import { makeRobot } from './robot.js';
 import { kidNight, pillowAt, quiltAt, snoring, sideOf } from './night.js';
@@ -78,14 +79,24 @@ export function makeLife(scene, reg) {
   const screens = {}; const showOn = (who, key) => { if (screens[who] === key) return; screens[who] = key; reg.screens[who].forEach((g, i) => { const m = g.children.at(-1).material; m.map = key ? SCREEN[key][i] : tx.off; m.needsUpdate = true; }); };
   // 餐桌上的菜：端到了才出現，吃飽就收掉；開飯後碗都拿在手上。擺菜時先把桌上的杯盤雜物移開
   reg.feast = Object.fromEntries(Object.entries(FEAST).map(([k, [x, y, z]]) => { const o = food(k); o.position.set(x, y, z); o.visible = false; scene.add(o); return [k, o]; }));
-  const lay = () => { const eating = all.some((w) => !w.away && w.def.table), on = new Set(eating ? ['dish', 'soup', 'greens', 'rice'] : all.flatMap((w) => (w.away ? [] : [...(w.give ?? [])]))); let any = false; for (const k in reg.feast) { const v = on.has(k); any ||= v; if (reg.feast[k].visible !== v) { reg.feast[k].visible = v; reg.moved = true; } } if (reg.clutter.visible === any) { reg.clutter.visible = !any; reg.moved = true; } };
+  const board = gameTable(scene), warm = aura(scene);
+  const lay = () => { const eating = all.some((w) => !w.away && w.def.table), on = new Set(eating ? ['dish', 'soup', 'greens', 'rice'] : all.flatMap((w) => (w.away ? [] : [...(w.give ?? [])]))); let any = board.on; for (const k in reg.feast) { const v = on.has(k); any ||= v; if (reg.feast[k].visible !== v) { reg.feast[k].visible = v; reg.moved = true; } } if (reg.clutter.visible === any) { reg.clutter.visible = !any; reg.moved = true; } };
   const slotOf = (w, k) => { const [x, , z] = FEAST[k] ?? FEAST.soup, dx = x - w.x, dz = z - w.z, c = Math.cos(w.ry), s = Math.sin(w.ry); return [dx * c - dz * s, 0, dx * s + dz * c]; };
+  // 某個地方在這個人自己的座標裡是哪裡 [左右, 高, 前後]
+  const local = (w, x, y, z) => { const dx = x - w.x, dz = z - w.z, c = Math.cos(w.ry), s = Math.sin(w.ry); return [dx * c - dz * s, y, dx * s + dz * c]; };
+  const settled = (w, pose) => !w.away && !w.walking && w.def.pose === pose, seatOf = (w) => (typeof w.def.seat === 'object' ? w.def.seat[w.id] : w.def.seat);
+  // 談心：對方的肩膀在哪裡、兩人的手牽在哪裡
+  const close = (w) => { const o = settled(w, 'heart') && all.find((q) => q !== w && settled(q, 'heart') && q.def.value === w.def.value && Math.hypot(q.x - w.x, q.z - w.z) < 1.1); return o ? { mate: local(w, o.x, seatOf(o) + 0.27 * o.h, o.z), hold: w.def.cups ? local(w, 1.52, 0.785, 0.78) : local(w, (w.x + o.x) / 2, seatOf(w) + 0.04, (w.z + o.z) / 2 + 0.1) } : {}; };
+  const gaming = (w) => { const s = board.turn; return board.on && settled(w, 'game') ? { ...s, mine: s.who === w.id, seat: all.indexOf(w), pawn: local(w, ...board.pawn), die: local(w, board.die.x, board.die.y, board.die.z) } : null; };
   const play = playground(scene, reg, nav);
+  // 正在談心的兩個人、正在玩桌遊的一家人：身邊有淡淡的暖光和小愛心
+  const cosy = () => { const out = [], seen = new Set(); for (const w of all) { if (seen.has(w) || !settled(w, 'heart') || w.here < 0.6) continue; const o = all.find((q) => q !== w && settled(q, 'heart') && q.def.value === w.def.value && Math.hypot(q.x - w.x, q.z - w.z) < 1.1); if (o) { seen.add(o); out.push({ x: (w.x + o.x) / 2, z: (w.z + o.z) / 2 }); } } if (board.on) out.push({ x: board.x, z: board.z, wide: true }); return out; };
   let tick = 0;
   function update(dt, t) {
     if (clock.playing) { clock.min += dt * clock.rate; if (clock.min >= 1440) { clock.min -= 1440; clock.day = (clock.day + 1) % 7; } }
     if ((tick += dt) > 0.12 || clock.rate > 4) { tick = 0; sync(false); }
     const pace = clock.playing ? Math.min(4.2, Math.max(1, clock.rate ** 0.62)) : 1, speed = 1.15 * pace, snap = all.some((w) => w.fresh && !w.away);
+    board.update(t, all.filter((w) => settled(w, 'game') && w.here > 0.3));
     for (const w of all) {
       const r = w.p.root; r.visible = !w.away; if (w.away) continue;
       let k = 1 - Math.exp(-dt * 11);
@@ -106,11 +117,12 @@ export function makeLife(scene, reg) {
       if (zz) w.goalRy = zz.ry;
       const d = w.def, drawing = d.curtain && w.here < DRAW, i = d.spots?.indexOf(w.spot) ?? 0, lying = d.y?.[w.id];
       const hidden = d.opens?.includes('shower') && !w.walking && w.here > 0.75; r.visible = !hidden; w.hidden = hidden; // 洗澡時人在拉上的浴簾後面，不畫出來
-      roll(w, dt * pace * 0.8, k === 1); const off = w.off = lapse(w), sit = d.pose === 'lace', snore = snores(w), seat = typeof d.seat === 'object' ? d.seat[w.id] : d.seat;
-      w.p.update(w.walking ? 'walk' : w.fall < 1 ? 'tumble' : drawing ? 'draw' : zz?.pose ?? (zz ? 'messy' : off ? 'phone' : d.pose), t, { k, here: w.here, talk: w.talk, call: w.callT > 0 && w.call ? w.call : undefined, shod: [w.shoes > 0, w.shoes > 1], side: zz ? 0 : w.side, done: Math.min(1, w.here / (d.hold ?? 1)), item: d.item, slot: d.gives && slotOf(w, d.gives[0]), dish: d.table ? (d.watch ? null : w.id === 'umi' ? [-0.2, 0.8, 0.46] : undefined) : undefined, work: dressed(w), snore, seat, gaze: d.gaze?.[w.id], slim: d.slim, v: zz?.v, props: w.fall < 1 ? [] : zz ? [...(zz.props ?? []), ...(d.floor && w.here < 1.6 ? ['thump'] : [])] : off ? ['workbook', 'phone'] : sit && !w.walking ? [w.pack && 'pack', w.carry].filter(Boolean) : undefined, roll: w.fall * Math.PI * 2, poof: Math.max(0, 1 - Math.abs(w.here - 1.3) / 1.05) ** 0.6, shut: !w.walking && (d.kind === 'sleep' && d.pose !== 'doze' || w.fall < 1 || (d.pose === 'doze' && Math.sin(t * 0.35) > -0.2)), carry: w.carry, draw: w.here / DRAW, opens: d.curtain?.[1], canY: d.canY, reach: d.reach, y: w.fall < 1 ? w.fell[2] * (1 - w.fall ** 2) + Math.sin(w.fall * Math.PI) * 0.12 : zz?.y ?? lying ?? 0, top: d.tops?.[i] ?? (d.pose === 'stir' ? 0.89 : 1.047), waterY: d.waterY, stride: w.stride, pack: w.pack, floor: w.walking || lying === undefined }, w.fall < 1 ? 1 : k);
+      roll(w, dt * pace * 0.8, k === 1); const off = w.off = lapse(w), sit = d.pose === 'lace', snore = snores(w), seat = seatOf(w);
+      w.p.update(w.walking ? 'walk' : w.fall < 1 ? 'tumble' : drawing ? 'draw' : zz?.pose ?? (zz ? 'messy' : off ? 'phone' : d.pose), t, { k, here: w.here, talk: w.talk, ...close(w), host: d.host, cups: d.cups, game: gaming(w), call: w.callT > 0 && w.call ? w.call : undefined, shod: [w.shoes > 0, w.shoes > 1], side: zz ? 0 : w.side, done: Math.min(1, w.here / (d.hold ?? 1)), item: d.item, slot: d.gives && slotOf(w, d.gives[0]), dish: d.table ? (d.watch ? null : w.id === 'umi' ? [-0.2, 0.8, 0.46] : undefined) : undefined, work: dressed(w), snore, seat, gaze: d.gaze?.[w.id], slim: d.slim, v: zz?.v, props: w.fall < 1 ? [] : zz ? [...(zz.props ?? []), ...(d.floor && w.here < 1.6 ? ['thump'] : [])] : off ? ['workbook', 'phone'] : sit && !w.walking ? [w.pack && 'pack', w.carry].filter(Boolean) : undefined, roll: w.fall * Math.PI * 2, poof: Math.max(0, 1 - Math.abs(w.here - 1.3) / 1.05) ** 0.6, shut: !w.walking && (d.kind === 'sleep' && d.pose !== 'doze' || w.fall < 1 || (d.pose === 'doze' && Math.sin(t * 0.35) > -0.2)), carry: w.carry, draw: w.here / DRAW, opens: d.curtain?.[1], canY: d.canY, reach: d.reach, y: w.fall < 1 ? w.fell[2] * (1 - w.fall ** 2) + Math.sin(w.fall * Math.PI) * 0.12 : zz?.y ?? lying ?? 0, top: d.tops?.[i] ?? (d.pose === 'stir' ? 0.89 : 1.047), waterY: d.waterY, stride: w.stride, pack: w.pack, floor: w.walking || lying === undefined }, w.fall < 1 ? 1 : k);
     }
     // 附近的人聊幾句、有人進出門時揮揮手
-    talks(all, t, (w) => ROOM_OF(w.x, w.z), snores);
+    talks(all, t, (w) => ROOM_OF(w.x, w.z), snores, board.talk);
+    warm.update(dt, t, cosy());
     lay(); play.update(dt * Math.min(2, pace), t, all.filter((w) => !w.away && !w.walking && w.def.pets && w.here > 0.5), all.filter((w) => !w.away), snap);
     for (const w of all) reg.shoes[w.id].forEach((o, i) => { const v = !w.away && !(w.shoes > i); if (o.visible !== v) { o.visible = v; reg.moved = true; } });
     // 冰箱、衣櫃、水波爐的門；琴椅拉出來、琴罩掀開
@@ -126,7 +138,7 @@ export function makeLife(scene, reg) {
     // 椅子、棉被、螢幕
     for (const id in reg.stools) reg.stools[id].visible = !!people[id].def.chair?.includes(id) && !(people[id].legs && people[id].walking);
     for (const id in reg.duvets) reg.duvets[id].visible = !(people[id].spot && !people[id].walking && people[id].def.y?.[id] !== undefined && !people[id].def.sitUp);
-    const tr = people.umi, meal = tr.def.kind === 'meal' && !tr.def.watch; reg.swivel.position.set(meal ? 3.02 : 3.16, 0, meal ? 1.06 : 0.94); reg.swivel.rotation.y = turn(reg.swivel.rotation.y, meal ? -Math.PI / 2 : Math.PI, 0.2);
+    const tr = people.umi, meal = (tr.def.kind === 'meal' && !tr.def.watch) || tr.def.pose === 'game'; reg.swivel.position.set(meal ? 3.02 : 3.16, 0, meal ? 1.06 : 0.94); reg.swivel.rotation.y = turn(reg.swivel.rotation.y, meal ? -Math.PI / 2 : Math.PI, 0.2);
     showOn('dad', !people.dad.walking && !people.dad.def.watch && people.dad.def.screen); showOn('umi', at.find((w) => w.def.pc || w.def.watch)?.def.screen);
     // 有人走近時，關著的門會自己打開，走遠再關上
     for (const g of reg.doors) { const o = g.userData.door, c = DOOR_AT[o.name], busy = at.some((w) => w.def.shut === o.name && w.here > 0.3); if (busy !== !!o.busy) { o.busy = busy; o.auto = false; o.isOpen = !busy; o.moving = true; } // 上廁所、洗澡時關門，好了再打開
@@ -137,5 +149,5 @@ export function makeLife(scene, reg) {
   // 名牌與卡片上的字：睡相、打呼會跟著變
   const textOf = (w) => (w.away || w.walking ? w.legs && !w.away && w.def.text && w.def.kind !== 'out' ? w.def.text : w.act : w.zz ? w.zz.text : snores(w) ? '打呼中' : w.def.pose === 'sleep' && w.turning ? '翻身' : w.act === '睡覺' && Math.abs(w.side ?? 0) > 0.6 ? '側躺著睡' : lapse(w) ? '寫到一半滑手機' : w.def.text ?? w.act);
   const roomOf = (w) => (w.away ? null : ROOM_OF(w.x, w.z));
-  return { curtainOpen, clock, people: all, by: people, seek, update, roomOf, nav, robot, outText, textOf, hung, play };
+  return { board, curtainOpen, clock, people: all, by: people, seek, update, roomOf, nav, robot, outText, textOf, hung, play };
 }

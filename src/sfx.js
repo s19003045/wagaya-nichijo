@@ -101,6 +101,8 @@ export function effects(ctx, out, { life, reg }) {
         }
       }
     }
+    // 桌遊：骰子落在桌上、棋子一格一格走
+    { const g = life.board, beat = g.on ? g.beat : ''; if (changed('game', beat) && beat && !jumped) at('tok', g.x, g.z, beat[0] === 'd' ? 0.75 : 0.4, beat[0] === 'd' ? 0.82 : 1.35); }
     const b = life.robot; if (b.cleaning) add('vacuum', b.x, b.z); if (changed('robot', b.cleaning) && !jumped) at('hello', b.x, b.z, 1, b.cleaning ? 1 : 0.8);
     // 倉鼠很小聲，走近籠子才聽得到
     if (inside) for (const p of reg.pets) if (p.text === '跑滾輪') { const d = Math.hypot(p.tagAt.x - eye.x, p.tagAt.z - eye.z); if (d < 3) add('wheel', p.tagAt.x, p.tagAt.z, 0.8); }
