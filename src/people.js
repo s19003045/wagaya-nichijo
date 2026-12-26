@@ -13,7 +13,8 @@ const LOOK = {
 };
 // 在家與出門都是短袖、短褲、光腳；只有爸爸媽媽上班時換成短袖、長褲
 for (const L of Object.values(LOOK)) L.foot = L.skin;
-const WORK = { dad: { ...LOOK.dad, top: '#8db9e2', trim: '#ffffff', bottom: '#3d475e', foot: '#33343c', work: true }, mom: { ...LOOK.mom, top: '#f2a096', trim: '#fffaf0', bottom: '#46506b', foot: '#7a4f42', work: true } };
+const WORK = { dad: { ...LOOK.dad, top: '#8db9e2', trim: '#ffffff', bottom: '#3d475e', foot: '#59607a', work: true }, mom: { ...LOOK.mom, top: '#f2a096', trim: '#fffaf0', bottom: '#46506b', foot: '#f1dcc8', work: true } };
+export const SHOE = { dad: ['#3d4152', '#f7f1e4'], mom: ['#c9705f', '#fff4e2'], haru: ['#ffffff', '#55b5ab'], natsu: ['#e59ab0', '#ffffff'], umi: ['#4d86cf', '#ffffff'] };
 const HIP = 0.78, THIGH = 0.37, SHIN = 0.36, SHO = 0.385, SX = 0.148, UA = 0.205, FA = 0.2, NECK = 0.455;
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DOWN = v(0, -1, 0), PI = Math.PI;
 const cap = (b, r, len, c, x, y, z, o) => b.add(new THREE.CapsuleGeometry(r, len, 4, 12), c, x, y, z, o);
@@ -66,7 +67,12 @@ class Rig {
       lo.add(...wear((b, L) => { cap(b, 0.036, FA - 0.09, L.skin, 0, -0.07, 0); b.ball(0.043, L.skin, 0, -FA + 0.005, 0, { scale: [0.9, 1.1, 0.9] }); })); this.torso.add(up); this.arms[k] = [up, lo, x];
       th.position.set(x * 0.072, -0.02, 0); sh.position.y = -THIGH; th.add(...wear((b, L) => { if (L.work) return cap(b, 0.07, THIGH - 0.06, L.bottom, 0, -THIGH / 2, 0); cap(b, 0.058, THIGH - 0.06, L.skin, 0, -THIGH / 2, 0); cap(b, 0.074, 0.13, L.bottom, 0, -0.1, 0); b.cyl(0.077, 0.08, 0.05, L.bottom, 0, -0.24, 0).cyl(0.0805, 0.0815, 0.012, L.trim, 0, -0.246, 0); }), sh);
       sh.add(...wear((b, L) => { cap(b, L.work ? 0.056 : 0.047, SHIN - 0.1, L.work ? L.bottom : L.skin, 0, -SHIN / 2 + 0.02, 0); b.ball(L.work ? 0.062 : 0.056, L.foot, 0, -SHIN + 0.005, 0.035, { scale: [0.85, 0.66, 1.4] }); })); this.hip.add(th); this.legs[k] = [th, sh];
+      const [c, sole] = SHOE[id], shoe = mk((b) => b.ball(0.069, c, 0, -SHIN + 0.008, 0.036, { scale: [0.88, 0.72, 1.45] }).cyl(0.058, 0.06, 0.05, c, 0, -SHIN + 0.02, -0.012, { seg: 14 }).ball(0.07, sole, 0, -SHIN - 0.02, 0.037, { scale: [0.9, 0.3, 1.47] }).box(0.05, 0.012, 0.03, sole, 0, -SHIN + 0.052, 0.062, { r: 0.004, rx: 0.4 }));
+      shoe.visible = false; sh.add(shoe); (this.shoes ??= {})[k] = shoe;
     }
+    // 說話時張開的嘴巴、頭上的小對話框
+    this.mouth = mk((b) => b.ball(0.02, '#8f3d35', 0, 0, 0, { scale: [1, 1, 0.35], seg: 12 }).ball(0.012, '#f0908a', 0, -0.009, 0.004, { scale: [1, 0.5, 0.35], seg: 10 }), { outline: false }); this.mouth.position.set(0, 0.105, 0.168); this.mouth.visible = false; this.head.add(this.mouth);
+    this.bubble = null;
     this.rig.add(this.hip); this.root.add(this.rig, this.stage);
     const blob = new THREE.Mesh(new THREE.CircleGeometry(0.21, 24), new THREE.MeshBasicMaterial({ color: '#4b2f22', transparent: true, opacity: 0.26, depthWrite: false })); blob.rotation.x = -PI / 2; blob.position.y = 0.022; this.blob = blob; this.root.add(blob);
     this.bits = [this.hip, this.torso, this.head, ...this.arms.L.slice(0, 2), ...this.arms.R.slice(0, 2), ...this.legs.L, ...this.legs.R];
@@ -82,6 +88,12 @@ class Rig {
   }
   look3(x, y = 0, z = 0) { this.goal[2].q.setFromEuler(E(x, y, z)); }
   leg(k, a, knee, out = 0) { const i = k === 'L' ? 7 : 9; this.goal[i].q.setFromEuler(E(a, 0, (k === 'L' ? 1 : -1) * out)); this.goal[i + 1].q.setFromEuler(E(knee, 0, 0)); }
+  // 讓腳踝到達指定的高度 y、前後 z（身體沒有前傾翻倒時才準）
+  foot(k, y, z, out = 0.05) {
+    const h = this.goal[0].p, dn = h.y - 0.02 - y / this.s, fw = z / this.s - h.z, d = Math.min(Math.hypot(dn, fw), THIGH + SHIN - 0.004), ac = (n) => Math.acos(Math.max(-1, Math.min(1, n)));
+    this.leg(k, -(Math.atan2(fw, dn) + ac((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d))), PI - ac((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN)), out);
+  }
+  feet(y, z, out, dz = 0) { this.foot('L', y, z + dz, out); this.foot('R', y, z - dz, out); }
   bothLegs(a, knee, out) { this.leg('L', a, knee, out); this.leg('R', a, knee, out); }
   // 兩段式反向運動：讓手掌到達指定位置
   hand(k, x, y, z, flare = 0.45) {
@@ -94,6 +106,19 @@ class Rig {
   sit(y, lean = 0.08, a = -1.42, out = 0.06, twist = 0) { this.body(y, 0, 0, lean, twist); this.bothLegs(a, -a - 0.06, out); }
   settle(k) { this.bits.forEach((o, i) => { o.quaternion.slerp(this.goal[i].q, k); if (i === 0) o.position.lerp(this.goal[0].p, k); }); }
   dress(sport) { if (this.sporty === sport) return; this.sporty = sport; for (const [a, b] of this.suits) { a.visible = !sport; b.visible = sport; } }
+  // 聊天：轉頭看對方，說的人點頭比劃、嘴巴一張一合，聽的人偶爾點頭
+  chat(talk, t, pose) {
+    const q = sin(t * 3.1), s = this.s, y = this.goal[0].p.y * s; if (talk.say && FREE.L.has(pose)) this.hand('L', 0.2 + sin(t * 2.7) * 0.05, y + (0.3 + up(sin(t * 5.4)) * 0.07) * s, 0.25 + sin(t * 3.7) * 0.03, 0.8);
+    if (talk.wave && FREE.R.has(pose)) this.hand('R', -0.3 * s + sin(t * 11) * 0.055, y + 0.68 * s, 0.1, 1);
+    talk.wave ? this.look3(-0.04, talk.yaw, 0.05) : talk.say ? this.look3(-0.02 + sin(t * 5.3) * 0.05, talk.yaw, sin(t * 2.3) * 0.07) : this.look3(0.04 + (sin(t * 0.7) > 0.1 ? up(q) * 0.13 : 0), talk.yaw, 0.03);
+  }
+  speak(on, t, icon) {
+    this.mouth.visible = !!on; if (on) this.mouth.scale.set(1 + sin(t * 9) * 0.15, 0.35 + Math.abs(sin(t * 11)) * 0.95, 1);
+    if (!on && !this.bubble) return; if (!this.bubble) { this.bubble = new THREE.Group(); this.root.add(this.bubble); }
+    this.bubble.visible = !!on; if (!on) return; const b = this.bubble; let m = b.getObjectByName(icon); if (!m) { m = balloon(icon); m.name = icon; b.add(m); } b.children.forEach((c) => (c.visible = c === m));
+    this.head.getWorldPosition(b.position); b.position.x += 0.26; b.position.y += 0.4 * this.s + sin(t * 2.2) * 0.012; this.root.worldToLocal(b.position); grow(m, 1);
+  }
+  lace(l, r) { this.shoes.L.visible = !!l; this.shoes.R.visible = !!r; }
   setEyes(on) { if (this.eyes === on && this.init) return; this.init = true; this.eyes = on; this.open.visible = on; this.shut.visible = !on; }
   show(list) {
     const key = list.join(); if (key === this.shown) return; this.shown = key; Object.values(this.props).forEach((p) => (p.visible = false));
@@ -101,6 +126,8 @@ class Rig {
   }
   prop(n) { const p = this.props[n]; return p?.visible ? p : NONE; }
 }
+// 做這些事時，左手或右手空得出來，可以邊說邊比劃、揮揮手
+const FREE = { L: new Set(['stand', 'write', 'read', 'phone', 'seated', 'watch', 'pet', 'petPlay', 'stir', 'whisk', 'pour', 'lean', 'craft']), R: new Set(['stand', 'write', 'read', 'phone', 'seated', 'watch', 'type', 'sitType', 'petPlay', 'laptop', 'tablet', 'hang', 'fold']) };
 const ONE = v(1, 1, 1), eu = new THREE.Euler(), E = (x, y, z) => eu.set(x, y, z), NONE = new THREE.Group(), BODY = new Set(['apron', 'pack', 'towel']);
 
 // ---- 道具 ----
@@ -121,7 +148,8 @@ const PROPS = {
   apron: mk((b) => b.box(0.2, 0.2, 0.018, '#fff4df', 0, 0.12, 0.107, { r: 0.008 }).box(0.25, 0.2, 0.018, '#fff4df', 0, -0.08, 0.128, { r: 0.008 }).box(0.11, 0.07, 0.014, '#f2a59d', 0, -0.03, 0.142, { r: 0.006 }).box(0.012, 0.16, 0.012, '#f2a59d', -0.07, 0.3, 0.095, { rz: -0.15 }).box(0.012, 0.16, 0.012, '#f2a59d', 0.07, 0.3, 0.095, { rz: 0.15 })),
   pack: (r) => { const c = { dad: '#4d5468', haru: '#4f6596', natsu: '#e59ab0', umi: '#e8833a' }[r.id] ?? '#4d5468'; return B().box(0.25, 0.32, 0.13, c, 0, 0.05, -0.165, { r: 0.05 }).box(0.19, 0.13, 0.05, shade(c, 0.07), 0, 0.08, -0.235, { r: 0.022 }).box(0.03, 0.27, 0.02, shade(c, -0.08), -0.085, 0.14, 0.098, { r: 0.008 }).box(0.03, 0.27, 0.02, shade(c, -0.08), 0.085, 0.14, 0.098, { r: 0.008 }).build({ cast: false }); },
   rice: mk((b) => b.cyl(0.068, 0.036, 0.06, '#fffaf0', 0, -0.03, 0, { seg: 18 }).cyl(0.07, 0.069, 0.01, '#6f9fd1', 0, 0.02, 0, { seg: 18 }).ball(0.058, '#ffffff', 0, 0.026, 0, { scale: [1, 0.5, 1] })),
-  sticks: mk((b) => b.cyl(0.0045, 0.0035, 0.19, '#a8503f', 0.007, -0.02, 0.05, { rx: 1.1 }).cyl(0.0045, 0.0035, 0.19, '#a8503f', -0.007, -0.02, 0.05, { rx: 1.16 })),
+  // 筷子：兩支分開，會一開一合；第三個零件是夾著的菜
+  sticks: () => { const g = new THREE.Group(), one = () => { const m = B().cyl(0.0032, 0.0048, 0.2, '#a8503f', 0, -0.05, 0, { seg: 6 }).build({ cast: false }), h = new THREE.Group(); m.rotation.x = PI / 2; h.add(m); return h; }; g.add(one(), one(), B().ball(0.013, '#8cc760', 0, 0, 0.142, { seg: 8, scale: [1.2, 0.8, 1] }).build({ cast: false })); g.rotation.order = 'YXZ'; return g; },
   bible: () => book('#5a3a34', '#a8503f', null, 0.3, 0.21), novel: () => book('#5fa8a6', '#5fa8a6', null, 0.25, 0.18), workbook: () => book('#6f9fd1', '#4d86cf', '#dff0e4', 0.32, 0.22), magazine: () => book('#f3b45f', '#e8685a', '#8fd0ea', 0.34, 0.23),
   pencil: mk((b) => b.cyl(0.006, 0.006, 0.13, '#f3c64a', 0, 0, 0, { seg: 7 }).cyl(0.007, 0.007, 0.018, '#f2a0b5', 0, 0.13, 0, { seg: 7 })),
   dripper: mk((b) => b.cyl(0.062, 0.07, 0.1, '#dcecef', 0, 0, 0, { seg: 18 }).cyl(0.06, 0.068, 0.05, '#8a5a3f', 0, 0.006, 0, { seg: 18 }).cyl(0.03, 0.05, 0.02, '#fffaf0', 0, 0.1, 0).cyl(0.072, 0.026, 0.075, '#fffaf0', 0, 0.115, 0, { seg: 18 }).cyl(0.06, 0.06, 0.01, '#6a4232', 0, 0.182, 0, { seg: 18 }).ring(0.03, 0.008, '#8a5a3f', 0.085, 0.05, 0)),
@@ -159,6 +187,11 @@ Object.assign(PROPS, {
 });
 // 會面向鏡頭的小字：打呼、咚
 const word = (text, color, size = 0.2) => { const w = 60 + [...text].reduce((n, c) => n + (c < '~' ? 56 : 92), 0), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(w, 130, (g) => { g.font = '900 92px "PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 18; g.strokeStyle = '#fffaf0'; g.strokeText(text, w / 2, 68); g.fillStyle = color; g.fillText(text, w / 2, 68); }), transparent: true, depthWrite: false })); m.raycast = () => {}; m.userData.w = (size * w) / 130; m.userData.h = size; m.scale.set(m.userData.w, size, 1); return m; };
+const balloon = (icon) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(icon.length > 2 ? 420 : 200, 170, (g, w) => {
+  g.lineWidth = 9; g.strokeStyle = INK; g.fillStyle = '#fffaf0'; g.lineJoin = 'round'; g.beginPath(); g.roundRect(10, 10, w - 20, 110, 50); g.fill(); g.stroke(); g.beginPath(); g.moveTo(44, 116); g.lineTo(34, 156); g.lineTo(84, 118); g.closePath(); g.fill(); g.beginPath(); g.moveTo(44, 119); g.lineTo(34, 156); g.lineTo(84, 121); g.stroke();
+  g.fillStyle = icon === '♪' ? '#e8776a' : icon === '！' ? '#e08a2c' : icon === '？' ? '#4d86cf' : INK;
+  if (icon === '…') for (const x of [-42, 0, 42]) { g.beginPath(); g.arc(w / 2 + x, 66, 12, 0, 7); g.fill(); } else { g.font = `900 ${icon.length > 2 ? 72 : 84}px "PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, w / 2, 70); }
+}), transparent: true, depthWrite: false })); m.raycast = () => {}; m.userData.h = 0.2; m.userData.w = icon.length > 2 ? 0.49 : 0.235; return m; };
 const grow = (m, k) => m.scale.set(m.userData.w * k + 0.001, m.userData.h * k + 0.001, 1);
 Object.assign(PROPS, {
   snore: () => { const g = new THREE.Group(); g.add(word('呼', '#5a6bb0', 0.2), word('～', '#5a6bb0', 0.2), word('呼', '#7a8acb', 0.15)); const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), new THREE.MeshBasicMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.72, depthWrite: false })); g.add(m); return g; },
@@ -252,8 +285,8 @@ export function makePerson(id, h) {
       r.dress(!!ctx.work);
       const list = ctx.props ? [...ctx.props] : pose === 'walk' ? [ctx.pack && 'pack', ctx.carry].filter(Boolean) : pose === 'draw' ? [] : (act?.props ?? []).flatMap((p) => [p, ...(WITH[p] ?? [])]);
       if (id === 'dad' && list[0] === 'bread') list.push('coffee'); if (ctx.snore) list.push('snore');
-      r.show(list); POSES[pose](r, t + r.phase, ctx); r.settle(k); r.setEyes(!ctx.shut && pose !== 'pray' && (t + r.phase * 3) % 4.3 > 0.13); r.blob.visible = ctx.floor;
+      r.show(list); POSES[pose](r, t + r.phase, ctx); if (ctx.talk) r.chat(ctx.talk, t + r.phase, pose); r.settle(k); r.lace(...(ctx.shod ?? [])); r.speak(ctx.talk?.say || ctx.call, t, ctx.call ?? ctx.talk?.icon); r.setEyes(!ctx.shut && pose !== 'pray' && (t + r.phase * 3) % 4.3 > 0.13); r.blob.visible = ctx.floor;
     },
   };
 }
-export { POSES };
+export { POSES, PROPS, WITH, NECK, mk, book, word, grow, set, up };

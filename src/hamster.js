@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { INK, canvasTex } from './kit.js';
 import { B, panel, group, at } from './props.js';
+import { YARD } from './plan.js';
 
 // 由上到下的四隻倉鼠
 export const CAGES = [
@@ -83,11 +84,11 @@ function body({ fur, back }) { // 面朝 +z、腳底 y=0
 const START = ['在小屋睡覺', '跑滾輪', '吃飼料', '東聞西聞'], busy = new Set(); // busy：現在有倉鼠在做的事，別隻就先做別的
 function makePet(c, i) {
   const { still, net, wheel } = cage(c), h = body(c), g = new THREE.Group(); g.add(h.root, wheel);
-  let at = DO[START[i]][0], path = [], job = START[i], left = 5 + i * 2.5, hop = 0, night = false, run = 0, stride = 0; const p = new THREE.Vector3(...N[at]); let ry = 0.4; busy.add(job);
+  let out = '', at = DO[START[i]][0], path = [], job = START[i], left = 5 + i * 2.5, hop = 0, night = false, run = 0, stride = 0; const p = new THREE.Vector3(...N[at]); let ry = 0.4; busy.add(job);
   const choose = () => { const w = night ? 5 : 4, list = Object.entries(DO).filter(([k]) => !busy.has(k)); let r = Math.random() * list.reduce((s, [, d]) => s + d[w], 0); return (list.find(([, d]) => (r -= d[w]) <= 0) ?? list[0])[0]; };
   const go = (k) => { busy.delete(job); busy.add(k); job = k; const d = DO[k]; path = route(at, d[0]); left = d[2] + Math.random() * (d[3] - d[2]); };
   const pet = {
-    name: c.name, go, poke() { if (hop <= 0) hop = 1; if (job === '在小屋睡覺' && !path.length) left = 0; }, get text() { return path.length ? (path.includes('high') || path.includes('low') ? '爬樓梯' : '散步') : job; }, get where() { return p; },
+    name: c.name, go, poke() { if (hop <= 0) hop = 1; if (job === '在小屋睡覺' && !path.length) left = 0; }, look: c, leave(t) { out = t; h.root.visible = !t; }, get text() { return out || (path.length ? (path.includes('high') || path.includes('low') ? '爬樓梯' : '散步') : job); }, get where() { return p; },
     update(dt, t, min) {
       night = min < 360 || min > 1110; let pitch = 0, roll = 0, goal = ry, lift = 0, nod = 0, moving = 0, spinTo = 0;
       if (path.length) {
@@ -135,3 +136,47 @@ function mirror(still, net, moving) {
   moving.scale.x = -1;
 }
 export const JOBS = Object.keys(DO);
+
+// ---- 放風 ----
+// 有人陪玩時，倉鼠一隻隻從籠子跳下來，在小孩們的臥室地板上跑；人要離開了就自己跑回籠子。能跑的範圍 YARD 寫在 plan.js
+const BIG = 1.45; // 在地板上畫大一點，才看得清楚
+export function playground(scene, reg, nav) {
+  const inside = (x, z) => YARD.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) && nav.dist(x, z) > 0.06; let feet = [], hosts = [];
+  const clear = (x0, z0, x1, z1) => { for (let i = 1; i <= 14; i++) { const x = x0 + ((x1 - x0) * i) / 14, z = z0 + ((z1 - z0) * i) / 14; if (!inside(x, z) || (i > 5 && feet.some(([a, b, r]) => Math.hypot(x - a, z - b) < r))) return false; } return true; };
+  const spot = () => { for (let i = 0; i < 60; i++) { const [a, b, c, d] = YARD[Math.random() < 0.88 ? 0 : 1], x = a + Math.random() * (c - a), z = b + Math.random() * (d - b); if (inside(x, z) && !feet.some(([p, q, r]) => Math.hypot(x - p, z - q) < r)) return [x, z]; } return [1.7, -1.3]; };
+  const runners = reg.pets.map((pet, i) => {
+    const h = body(pet.look), cage = pet.tagAt.clone(), foot = [1.66 + i * 0.19, -0.66]; h.root.visible = false; scene.add(h.root); reg.free.push(h.root); reg.clicks.push(h.root); h.root.traverse((o) => (o.userData.click = h.root)); h.root.userData.hamster = pet; const poke = pet.poke; const r = { pet, h, cage, foot, state: 'in', k: 0, x: foot[0], z: foot[1], ry: PI, goal: PI, to: null, rest: 0, stride: 0, jump: 0, act: '', wait: 0.5 + i * 0.8 }; pet.poke = () => { poke(); r.jump = 1; }; return r;
+  });
+  // 下一步做什麼：跑去別的地方、去吃地上的飼料、去聞聞陪牠玩的人、追另一隻
+  function decide(r, i) {
+    const w = hosts[Math.floor(Math.random() * hosts.length)], q = Math.random(), pts = []; r.act = '在地板上跑跑';
+    if (w && q < 0.24) { const c = Math.cos(w.ry), s = Math.sin(w.ry), a = Math.random() * 0.24 - 0.12; pts.push([w.x + (0.3 + a) * c + 0.56 * s, w.z - (0.3 + a) * s + 0.56 * c, '吃地上的飼料', 2.6]); }
+    else if (w && q < 0.42) { const c = Math.cos(w.ry), s = Math.sin(w.ry), a = -0.05 + Math.random() * 0.12; pts.push([w.x + a * c + 0.52 * s, w.z - a * s + 0.52 * c, `聞聞${w.name}`, 2.2]); }
+    else if (q < 0.55) { const o = runners[(i + 1 + Math.floor(Math.random() * 3)) % 4]; if (o.state === 'run') pts.push([o.x + 0.12, o.z + 0.05, `追著${o.pet.name}跑`, 0.5]); }
+    for (let n = 0; n < 10; n++) pts.push([...spot(), '東聞西聞', 0.4 + Math.random() * 1.6]); const p = pts.find(([x, z]) => clear(r.x, r.z, x, z)); if (p) { r.to = p; r.v = 0.5 + Math.random() * 0.55; } else r.rest = 0.6;
+  }
+  function update(dt, t, playing, people, snap) {
+    hosts = playing; feet = people.filter((w) => w.x > 0 && w.z < 0).map((w) => [w.x, w.z, 0.3]); const on = playing.length > 0;
+    runners.forEach((r, i) => {
+      if (snap) { r.state = on ? 'run' : 'in'; r.to = null; r.rest = Math.random(); if (on) { [r.x, r.z] = spot(); r.act = '在地板上跑跑'; } }
+      if (on) r.wait -= dt; else r.wait = 0.4 + i * 0.8;
+      if (r.state === 'in' && on && r.wait <= 0) { r.state = 'down'; r.k = 0; } else if (r.state === 'run' && !on) { r.state = 'back'; r.to = [...r.foot, '跑回籠子', 0]; r.v = 1.25; }
+      r.h.root.visible = r.state !== 'in'; if (r.state === 'in') { r.pet.leave(''); r.pet.tagAt.copy(r.cage); return; }
+      let y = 0, size = BIG, moving = 0, nod = 0, pitch = 0;
+      if (r.state === 'down' || r.state === 'up') {
+        r.k = Math.min(1, r.k + dt / 0.75); const k = r.state === 'down' ? r.k : 1 - r.k, cz = r.cage.z - 0.24, cy = r.cage.y - 0.12; r.x = r.cage.x + (r.foot[0] - r.cage.x) * k; r.z = cz + (r.foot[1] - cz) * k; y = cy * (1 - k * k) + Math.sin(k * PI) * 0.12; size = 1 + (BIG - 1) * k; r.goal = r.state === 'down' ? PI : 0; pitch = r.state === 'down' ? 0.4 : -0.7; r.act = r.state === 'down' ? '跳出籠子' : '跳回籠子';
+        if (r.k >= 1) { r.state = r.state === 'down' ? 'run' : 'in'; r.k = 0; r.to = null; r.rest = 0.2; }
+      } else if (r.to) {
+        const dx = r.to[0] - r.x, dz = r.to[1] - r.z, d = Math.hypot(dx, dz), s = r.v * dt; r.goal = Math.atan2(dx, dz); moving = r.v * 2.6; y = Math.abs(Math.sin(t * 15 + i)) * 0.012;
+        if (d <= s) { r.x = r.to[0]; r.z = r.to[1]; r.rest = r.to[3]; if (r.state === 'run') r.act = r.to[2]; r.to = null; if (r.state === 'back') { r.state = 'up'; r.k = 0; } } else { r.x += (dx / d) * s; r.z += (dz / d) * s; if (r.state === 'back') r.act = '跑回籠子'; }
+      } else {
+        r.rest -= dt; const eat = r.act === '吃地上的飼料', w = hosts[0]; nod = Math.sin(t * (eat ? 19 : 11) + i) * 0.1; if (eat) pitch = 0.12 + Math.sin(t * 1.3) * 0.12; else if (w && r.act.startsWith('聞聞')) { r.goal = Math.atan2(w.x - r.x, w.z - r.z); pitch = -0.75; }
+        if (r.rest <= 0) decide(r, i);
+      }
+      r.jump = Math.max(0, r.jump - dt * 2.2); let dr = (r.goal - r.ry) % (PI * 2); if (dr > PI) dr -= PI * 2; if (dr < -PI) dr += PI * 2; const k = Math.min(1, dt * 11); r.ry += dr * k; r.stride += dt * 16 * moving;
+      r.h.root.position.set(r.x, y + 0.004 + (r.jump > 0 ? Math.sin((1 - r.jump) * PI) * 0.12 : 0), r.z); r.h.root.rotation.y = r.ry; r.h.root.scale.setScalar(size); r.h.tilt.rotation.x += (pitch - r.h.tilt.rotation.x) * k; r.h.head.rotation.x += (nod - r.h.head.rotation.x) * Math.min(1, dt * 20); r.h.feet.forEach((f, n) => { f.position.z = f.userData.z + (moving ? Math.sin(r.stride + (n === 0 || n === 3 ? 0 : PI)) * 0.013 : 0); });
+      r.pet.leave(r.act); r.pet.tagAt.set(r.x, y + 0.2, r.z);
+    });
+  }
+  return { update, runners, inside };
+}

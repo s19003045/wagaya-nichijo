@@ -50,7 +50,7 @@ const HIT = {
 // 姿勢 → 聲音。loop 是持續的；beat = [聲音, 最短間隔, 最長間隔]；burst 是連著幾下再停一下
 const SOUND = {
   brush: { loop: 'tap', k: 0.55 }, dishes: { loop: 'tap', beat: ['clink', 0.9, 2.4] }, water: { loop: 'trickle' }, pour: { loop: 'trickle', k: 0.7 }, stir: { loop: 'sizzle', beat: ['clink', 1.2, 3] }, dry: { loop: 'dryer' }, washer: { loop: 'washer' }, thaw: { loop: 'oven', end: 'ding' },
-  chop: { beat: ['chop', 0.2, 0.26], burst: [4, 7, 0.7, 1.3] }, whisk: { beat: ['whisk', 0.17, 0.2], burst: [8, 14, 0.5, 1] }, eat: { beat: ['clink', 0.9, 2.8] }, read: { beat: ['page', 7, 15] }, prone: { beat: ['page', 6, 13] },
+  chop: { beat: ['chop', 0.2, 0.26], burst: [4, 7, 0.7, 1.3] }, whisk: { beat: ['whisk', 0.17, 0.2], burst: [8, 14, 0.5, 1] }, eat: { beat: ['clink', 0.9, 2.8] }, standEat: { beat: ['clink', 1.4, 3.6] }, eatWrite: { beat: ['clink', 2, 5] }, putdown: { end: 'clink' }, read: { beat: ['page', 7, 15] }, prone: { beat: ['page', 6, 13] },
   write: { beat: ['pen', 0.18, 0.34], burst: [4, 10, 0.8, 2.6] }, craft: { beat: ['pen', 0.5, 1.4] }, type: { beat: ['key', 0.07, 0.17], burst: [5, 18, 0.4, 1.8] }, sitType: { beat: ['key', 0.09, 0.22], burst: [4, 12, 0.5, 2] }, laptop: { beat: ['key', 0.08, 0.2], burst: [4, 14, 0.5, 2.2] },
   bagging: { beat: ['cloth', 1.8, 3.4] }, hang: { beat: ['cloth', 2.2, 4] }, fold: { beat: ['cloth', 2, 3.6] }, stow: { beat: ['cloth', 2.2, 4] }, jog: { beat: ['step', 0.35, 0.37] }, toilet: { end: 'flush' },
 };
@@ -75,10 +75,10 @@ export function effects(ctx, out, { life, reg }) {
     cam = camera; inside = mode === 'walk'; eye = stand; ears = inside ? life.roomOf(eye) : null; const now = ctx.currentTime, want = new Map(); piano = 0;
     const add = (kind, x, z, k = 1) => { const [g, pan] = hear(x, z), o = want.get(kind); if (!o || o[0] < g * k) want.set(kind, [g * k, pan]); };
     // 幾個人同時做一樣的事時輪流發聲：人越多每個人隔越久，加起來和一個人差不多。打呼和腳步各有各的節奏，不用輪
-    const beatOf = (w) => (w.away || w.walking || w.fall < 1 ? null : SOUND[w.def.pose]?.beat), group = (w, name) => (name === 'step' ? '' : name + (inside ? life.roomOf(w) : '')), crowd = {};
+    const beatOf = (w) => (w.away || w.walking || w.fall < 1 ? null : SOUND[w.off ? 'phone' : w.def.pose]?.beat), group = (w, name) => (name === 'step' ? '' : name + (inside ? life.roomOf(w) : '')), crowd = {};
     for (const w of life.people) { const b = beatOf(w), g = b && group(w, b[0]); if (g) crowd[g] = (crowd[g] ?? 0) + 1; }
     for (const w of life.people) {
-      const { id, x, z } = w, still = !w.away && !w.walking && w.fall >= 1, pose = still ? w.def.pose : '', s = still ? SOUND[pose] : null, before = was.get(`p-${id}`);
+      const { id, x, z } = w, still = !w.away && !w.walking && w.fall >= 1, pose = still ? (w.off ? 'phone' : w.def.pose) : '', s = still ? SOUND[pose] : null, before = was.get(`p-${id}`);
       if (changed(`p-${id}`, pose) && !jumped && SOUND[before]?.end) at(SOUND[before].end, x, z, 1, 1);
       if (still && pose === 'piano') { piano = Math.max(piano, hear(x, z)[0]); }
       if (s?.loop && !(w.def.curtain && w.here < 1.2)) add(s.loop, x, z, s.k);

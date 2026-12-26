@@ -6,6 +6,9 @@ export const CUT = 1.3;     // 模型／平面檢視時牆面切到的高度
 export const X = { W: -5.9, BATH: -4.15, NOOK: -3.25, KIT: -3.1, BAR: -1.5, MID: 0, E: 4.2 };
 export const Z = { N: -3.5, BALC: -3.2, KITN: -1.9, HALL: 0, KITS: 1.35, S: 3.75, PIANO: 7 };
 
+// 倉鼠放風時能跑的範圍 [x0, z0, x1, z1]：只有小孩們的臥室地板，不會跑出房間
+export const YARD = [[1.2, -2.5, 2.52, -0.6], [0.36, -1.0, 1.3, -0.62]];
+
 const door = (from, to, y1 = 2.05) => ({ from, to, y0: 0, y1, kind: 'door' });
 const win = (from, to, y0, y1, box) => ({ from, to, y0, y1, kind: 'window', box });
 // 窗外鐵窗花架。plants：[盆栽, x, z, 轉向]，從屋裡往外看，x 正的在左手邊；open：拉開哪一側的窗扇

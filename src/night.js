@@ -25,4 +25,7 @@ export function kidNight(day, min, act) {
   return { ...V[i ? ORDER[1 + ((i - 1 + night * 2) % (ORDER.length - 1))] : 'hug'], y: BED.y };
 }
 export const pillowAt = (n) => PILLOW[n?.pillow ?? 'home'], quiltAt = (n) => (n ? QUILT[n.quilt] ?? null : QUILT.made);
+// 其他人的翻身：每人隔 35～50 分鐘換一次，0 平躺、1 左側躺、-1 右側躺
+const SIDES = [0, 1, 0, -1, 1, -1], WHO = ['dad', 'mom', 'haru', 'natsu', 'umi'];
+export const sideOf = (id, day, min) => { const i = WHO.indexOf(id), len = 34 + i * 4; return SIDES[Math.floor((day * 1440 + min + i * 17) / len + i * 2) % SIDES.length]; };
 export const snoring = (id, day, min) => !!SNORE[id]?.[day]?.some(([a, b]) => min >= toMin(a) && min < toMin(b));

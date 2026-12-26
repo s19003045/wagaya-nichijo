@@ -7,6 +7,7 @@ import * as P from './props.js';
 import { B, group, at, panel, curtain, tx, DARK, CREAM, HONEY, PALE, shade } from './props.js';
 import * as O from './outdoor.js';
 import { hamsterTower } from './hamster.js';
+import { SHOE } from './people.js';
 
 const S = 0, E = Math.PI / 2, N = Math.PI, W = -Math.PI / 2;
 const h2 = T / 2; // 牆面到牆中心
@@ -53,10 +54,10 @@ export function buildRooms(scene, reg) {
     place(P.table(1.3, 0.82, 0.74, '#f9e6bd', DARK, { l: 0.11 }).build(), 2.05, n + 0.45, S, { solid: [1.3, 0.82] });
     const d = B(); const ty = 0.74;
     d.box(0.2, 0.15, 0.015, '#fffdf4', 1.62, ty, 0.2, { rx: -0.25 }).box(0.22, 0.03, 0.09, '#e9b95f', 1.62, ty, 0.2).box(0.22, 0.09, 0.12, '#7fd0e6', 1.88, ty, 0.26, { ry: 0.3 }).ball(0.045, '#ffffff', 1.88, ty + 0.1, 0.26, { scale: [1.2, 0.8, 0.7] });
-    d.cyl(0.045, 0.036, 0.13, '#fdf3dd', 1.62, ty, 0.62).cyl(0.047, 0.047, 0.015, '#f3cd55', 1.62, ty + 0.13, 0.62).ring(0.035, 0.02, '#a9894f', 1.85, ty + 0.022, 0.72, { rx: Math.PI / 2 });
-    d.cyl(0.1, 0.055, 0.035, '#fffaf0', 2.1, ty, 0.62).cyl(0.09, 0.05, 0.03, '#fffaf0', 2.38, ty, 0.68).cyl(0.045, 0.042, 0.2, '#5d5a63', 2.52, ty, 0.42).cyl(0.047, 0.047, 0.03, '#3b3b46', 2.52, ty + 0.2, 0.42);
-    d.cyl(0.036, 0.036, 0.15, '#fffaf0', 2.08, ty, 0.2).box(0.02, 0.05, 0.05, '#4d7fc4', 2.08, ty + 0.15, 0.21).box(0.15, 0.2, 0.06, '#86b84e', 2.32, ty, 0.22, { ry: -0.2 }).box(0.1, 0.05, 0.062, '#f4c84a', 2.32, ty + 0.1, 0.222, { ry: -0.2 }).cyl(0.09, 0.06, 0.07, '#f3a8b5', 2.2, ty, 0.42);
-    scene.add(d.build());
+    const u = B(); u.cyl(0.045, 0.036, 0.13, '#fdf3dd', 1.62, ty, 0.62).cyl(0.047, 0.047, 0.015, '#f3cd55', 1.62, ty + 0.13, 0.62).ring(0.035, 0.02, '#a9894f', 1.85, ty + 0.022, 0.72, { rx: Math.PI / 2 });
+    u.cyl(0.1, 0.055, 0.035, '#fffaf0', 2.1, ty, 0.62).cyl(0.09, 0.05, 0.03, '#fffaf0', 2.38, ty, 0.68).cyl(0.045, 0.042, 0.2, '#5d5a63', 2.52, ty, 0.42).cyl(0.047, 0.047, 0.03, '#3b3b46', 2.52, ty + 0.2, 0.42);
+    d.cyl(0.036, 0.036, 0.15, '#fffaf0', 2.08, ty, 0.2).box(0.02, 0.05, 0.05, '#4d7fc4', 2.08, ty + 0.15, 0.21).box(0.15, 0.2, 0.06, '#86b84e', 2.32, ty, 0.22, { ry: -0.2 }).box(0.1, 0.05, 0.062, '#f4c84a', 2.32, ty + 0.1, 0.222, { ry: -0.2 });
+    u.cyl(0.09, 0.06, 0.07, '#f3a8b5', 2.2, ty, 0.42); scene.add(d.build()); reg.clutter = u.build(); scene.add(reg.clutter); reg.free.push(reg.clutter); // 靠外側的杯盤，開飯時會移開
     place(P.diningChair(), 1.2, 0.5, E, { solid: [0.4, 0.4] }); place(P.diningChair(), 2.42, 1.2, N, { solid: [0.4, 0.4] });
     // 全家一起吃飯時才拉出來的圓凳
     reg.stools = {}; for (const [id, x] of [['mom', 1.42], ['haru', 1.92]]) { const st = B().cyl(0.17, 0.17, 0.05, CREAM, 0, 0.45, 0, { seg: 22 }); for (const a of [0.8, 2.37, 3.94, 5.5]) st.cyl(0.018, 0.022, 0.45, DARK, Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, { seg: 8 }); reg.stools[id] = place(st.build(), x, 1.2); reg.free.push(reg.stools[id]); }
@@ -124,6 +125,9 @@ export function buildRooms(scene, reg) {
     // 大門邊白櫃、掛粉紅外套的椅子
     place(P.cabinet(0.5, 0.95, 0.32, '#f7f1e6', { cols: 2 }).build(), -0.08, s - 0.18, N, { solid: [0.5, 0.32] }); place(P.lamp(), -0.18, s - 0.18, 0, { y: 0.95 }); lampAt(-0.18, 1.15, 3.3, 1.2, 2);
     const cc = group(P.diningChair(), at(P.jacket('#ee6f9e', 0.46, 0.6), 0, 1.02, -0.24)); place(cc, -0.1, 2.9, W + 0.1, { solid: [0.38, 0.38] });
+    // 穿鞋椅：坐著穿鞋，下面一層放全家人的鞋子
+    { const b = B(); b.box(0.3, 0.05, 1.06, HONEY, 0, 0.38, 0, { r: 0.014 }).box(0.27, 0.03, 0.98, '#e9a79a', 0, 0.425, 0, { r: 0.014 }).box(0.28, 0.025, 1.0, PALE, 0, 0.07, 0, { r: 0.006 }); for (const z of [-0.5, 0.5]) b.box(0.28, 0.38, 0.035, HONEY, 0, 0, z, { r: 0.006 }); place(b.build(), -1.335, 3.1, 0, { solid: [0.3, 1.06] }); }
+    reg.shoes = {}; Object.entries(SHOE).forEach(([id, [c, sole]], i) => { reg.shoes[id] = [-1, 1].map((k) => { const s = place(B().ball(0.069, c, 0, 0.04, 0.036, { scale: [0.88, 0.72, 1.45] }).cyl(0.058, 0.06, 0.05, c, 0, 0.05, -0.012, { seg: 14 }).cyl(0.046, 0.046, 0.004, '#5b4038', 0, 0.099, -0.012, { seg: 14 }).ball(0.07, sole, 0, 0.012, 0.037, { scale: [0.9, 0.3, 1.47] }).build(), -1.34, 2.72 + i * 0.19 + k * 0.043, E, { y: 0.098 }); s.scale.setScalar(0.66); reg.free.push(s); return s; }); });
     // 深藍地墊、紅水桶
     place(B().box(1.76, 0.014, 0.64, '#4a6f94', 0, 0, 0, { r: 0.006 }).box(1.66, 0.016, 0.014, '#7fa3c4', 0, 0, 0.25, { r: 0 }).box(1.66, 0.016, 0.014, '#7fa3c4', 0, 0, -0.25, { r: 0 }).box(0.014, 0.016, 0.5, '#7fa3c4', 0, 0, 0, { r: 0 }).build({ cast: false }), 0, 1.12);
     // 主臥室門口的單槓
@@ -260,7 +264,7 @@ const o = B(), y = 1.05; o.books(-0.2, 0.06, 0, 0, 0.25, 0.18); place(o.build(),
     const wr = B(); ['#d69a55', '#97463c', '#97463c', '#d69a55', '#97463c', '#97463c', '#e2b06e'].forEach((c, i) => wr.box(0.52, 0.305, 0.5, c, 0, i * 0.305, 0, { r: 0.006 })); place(wr.build(), w + 0.27, -1.24, E, { solid: [0.52, 0.5] });
     // 左床（小春）：深灰＋黃被
     place(B().box(1.92, 1.02, 0.04, '#efe5cf', 0, 0, 0, { r: 0.01 }).box(1.92, 0.03, 0.07, '#dccba6', 0, 1.0, 0.01).build(), w + 0.02, -2.46, E); { const pl = B(); for (let i = 1; i < 6; i++) pl.box(1.9, 0.008, 0.01, '#cdbb95', 0, i * 0.17, 0, { r: 0 }); place(pl.build({ outline: false }), w + 0.042, -2.46, E); }
-    place(P.bed(0.95, 1.86, 0.42, '#d9a566', '#6b6f7a'), w + 0.54, -2.46, S, { solid: [0.95, 1.86] }); reg.duvets.haru = place(P.puff(0.62, 1.15, 0.2, '#f6c95c'), w + 0.46, -2.82, 0.1, { y: 0.43 }); place(P.pillow(0.5, 0.34, '#93a9cf'), w + 0.5, -1.74, 0.1, { y: 0.43 });
+    place(P.bed(0.95, 1.86, 0.42, '#d9a566', '#6b6f7a'), w + 0.54, -2.46, S, { solid: [0.95, 1.86] }); reg.duvets.haru = place(P.puff(0.62, 1.15, 0.2, '#f6c95c'), w + 0.46, -2.82, 0.1, { y: 0.43 }); { const o = place(P.pillow(0.5, 0.34, '#93a9cf'), w + 0.5, -1.74, 0.1, { y: 0.43 }); reg.free.push(o); reg.leanPillow = o; let up = false; o.userData.prop = (v) => { if (v === up) return; up = v; v ? (o.position.set(w + 0.4, 0.46, -1.52), o.rotation.set(-1.32, 0, 0)) : (o.position.set(w + 0.5, 0.43, -1.74), o.rotation.set(0, 0.1, 0)); reg.moved = true; }; } // 靠在床頭滑手機時，枕頭立起來墊在背後
     const hd = B(); hd.box(0.16, 0.09, 0.08, '#b8384a', 0, 0.03, 0, { r: 0.038 }).box(0.05, 0.12, 0.05, '#b8384a', 0.03, -0.06, 0, { rz: 0.2 }); place(hd.build(), w + 0.72, -3.0, 0.6, { y: 0.56 });
     // 晾衣架與洗衣籃
     const dk = B(); for (const x of [-0.42, 0.42]) { for (const r of [-0.16, 0.16]) dk.cyl(0.014, 0.014, 1.75, '#c9ced2', x, 0, 0, { rx: r }); dk.box(0.06, 0.1, 0.08, '#4d72c4', x, 0.86, 0).ball(0.035, '#4d72c4', x, 1.74, 0.1).ball(0.035, '#4d72c4', x, 1.74, -0.1); } for (const z of [-0.14, 0.14]) dk.cyl(0.013, 0.013, 0.84, '#c9ced2', 0, 1.32, z, { rz: Math.PI / 2 }); dk.box(0.26, 0.36, 0.03, '#f7ecd4', -0.18, 1.38, 0.14, { r: 0.012 }).box(0.1, 0.34, 0.03, '#b8384a', -0.36, 0.55, 0.05, { r: 0.012 }); place(dk.build(), 0.5, n + 0.2, S);
