@@ -1,6 +1,6 @@
 // 家人之間的小互動：待在附近的兩個人每隔一陣子轉頭聊幾句（只用動作和小對話框，沒有聲音），有人出門或回家時揮揮手
 const CHAT = { // 做這些事的時候有多常聊天；沒列到的（睡覺、上廁所、禱告……）不聊
-  eat: 0.85, seated: 0.9, standEat: 0.5, eatWrite: 0.45, bagging: 0.7, hang: 0.65, craft: 0.45, write: 0.3, read: 0.2, phone: 0.3, lean: 0.25, whisk: 0.6, chop: 0.55, stir: 0.5, pour: 0.4, petPlay: 0.7, feedPet: 0.5, type: 0.2, watch: 0.35, sitType: 0.25, tablet: 0.25, fold: 0.3, stretch: 0.3, laptop: 0.2, stand: 0.4, dry: 0.3, prone: 0.2, lace: 0.35, dishes: 0.4, heart: 1,
+  eat: 0.85, seated: 0.9, standEat: 0.5, eatWrite: 0.45, bagging: 0.7, hang: 0.65, craft: 0.45, write: 0.3, read: 0.2, phone: 0.3, lean: 0.25, whisk: 0.6, chop: 0.55, stir: 0.5, pour: 0.4, petPlay: 0.7, feedPet: 0.5, type: 0.2, watch: 0.35, sitType: 0.25, tablet: 0.25, fold: 0.3, stretch: 0.3, laptop: 0.2, stand: 0.4, dry: 0.3, prone: 0.2, lace: 0.35, dishes: 0.4, heart: 1, stroll: 1, paint: 0.25, blocks: 0.3, invent: 0.4, lab: 0.4, sip: 0.5, supper: 0.5,
 };
 const ICON = ['…', '♪', '！', '？', '…', '♪', '哈哈'], CLOSE = ['♥', '…', '嗯嗯', '♪', '…', '♥', '哈哈'], SPAN = 6.4; // 一輪聊幾秒
 const rand = (a) => { const x = Math.sin(a * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };

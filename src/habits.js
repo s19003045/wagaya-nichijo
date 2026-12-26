@@ -11,6 +11,7 @@ const PI = Math.PI, HIP = 0.78, sin = Math.sin, cos = Math.cos, lerp = (a, b, k)
 const steam = (b, x = 0, y = 0.12, z = 0) => b.tube([[x - 0.02, y, z], [x + 0.012, y + 0.035, z], [x - 0.012, y + 0.07, z], [x + 0.01, y + 0.105, z]], 0.0045, '#ffffff', { seg: 10 }).tube([[x + 0.035, y, z], [x + 0.06, y + 0.03, z], [x + 0.04, y + 0.06, z], [x + 0.058, y + 0.09, z]], 0.004, '#ffffff', { seg: 10 });
 const heap = (b, x, y, z, colors, n, k) => { for (let i = 0; i < n; i++) b.ball(0.021 * k, colors[i % colors.length], x + cos(i * 2.4) * 0.021 * k * Math.sqrt(i), y + 0.012 * (1 - i / n), z + sin(i * 2.4) * 0.021 * k * Math.sqrt(i), { seg: 7, scale: [1.25, 0.7, 1] }); };
 const FOOD = {
+  snack: (b) => { b.cyl(0.125, 0.085, 0.022, '#ffffff', 0, 0, 0, { seg: 22 }).cyl(0.127, 0.126, 0.005, '#f3b45f', 0, 0.02, 0, { seg: 22 }); heap(b, 0, 0.034, 0, ['#e6a95a', '#d9924a', '#f0be72', '#c97f3c'], 20, 1.05); for (let i = 0; i < 6; i++) b.ball(0.014, '#4f8a4a', cos(i * 1.9) * 0.05, 0.052, sin(i * 1.9) * 0.045, { seg: 6, scale: [1.5, 0.25, 0.9], ry: i }); b.ball(0.009, '#e8453c', 0.02, 0.058, 0.01, { seg: 6 }).ball(0.009, '#e8453c', -0.035, 0.052, -0.02, { seg: 6 }); steam(b, 0, 0.08); },
   dish: (b) => { b.cyl(0.115, 0.075, 0.022, '#ffffff', 0, 0, 0, { seg: 22 }).cyl(0.117, 0.116, 0.005, '#6f9fd1', 0, 0.02, 0, { seg: 22 }); heap(b, 0, 0.03, 0, ['#e8685a', '#f3a24a', '#8cc760', '#c9784a'], 18, 1); steam(b, 0, 0.07); },
   greens: (b) => { b.cyl(0.11, 0.072, 0.022, '#fffaf0', 0, 0, 0, { seg: 22 }).cyl(0.112, 0.111, 0.005, '#e59ab0', 0, 0.02, 0, { seg: 22 }); heap(b, 0, 0.03, 0, ['#6fb35a', '#8cc760', '#5fa56b', '#fff0cf'], 18, 1); },
   soup: (b) => { b.cyl(0.11, 0.095, 0.09, '#e2705f', 0, 0, 0, { seg: 22 }).ring(0.11, 0.008, '#c95a4e', 0, 0.09, 0, { rx: PI / 2 }).cyl(0.102, 0.102, 0.006, '#f6dfa0', 0, 0.079, 0, { seg: 22 }).box(0.05, 0.016, 0.035, '#c95a4e', -0.13, 0.055, 0).box(0.05, 0.016, 0.035, '#c95a4e', 0.13, 0.055, 0).ball(0.018, '#fffaf0', 0.03, 0.086, 0.02, { seg: 8, scale: [1.2, 0.5, 1] }).ball(0.016, '#8cc760', -0.035, 0.086, -0.02, { seg: 8, scale: [1.3, 0.4, 1] }).ball(0.017, '#f3a24a', -0.01, 0.086, 0.045, { seg: 8, scale: [1.1, 0.5, 1] }); steam(b, 0, 0.12); },
@@ -34,7 +35,7 @@ Object.assign(PROPS, {
 Object.assign(WITH, { jar: ['scoop', 'seeds'], petdish: ['seed'] });
 
 // 道具跟著手一起慢半拍，換動作時才不會瞬間跳過去
-const soft = (r, key, vals, t, k) => { const m = ((r.mem ??= {})[key] ??= { t: -9, v: [] }); if (t - m.t > 0.4 || t < m.t || k >= 1) m.v = [...vals]; else vals.forEach((x, i) => (m.v[i] += (x - m.v[i]) * k)); m.t = t; return m.v; };
+export const soft = (r, key, vals, t, k) => { const m = ((r.mem ??= {})[key] ??= { t: -9, v: [] }); if (t - m.t > 0.4 || t < m.t || k >= 1) m.v = [...vals]; else vals.forEach((x, i) => (m.v[i] += (x - m.v[i]) * k)); m.t = t; return m.v; };
 
 // ---- 筷子 ----
 // 依序是：碗的上方 → 伸出去夾菜 → 夾住 → 送進嘴裡 → 扒飯 → 再一口。每一格 [時刻, 尖端 x, y, z, 轉向, 往下的角度, 張開多少, 有沒有夾著菜]
@@ -44,7 +45,7 @@ function sticks(r, t, k, tip, food) {
   const [tx, ty, tz, a, d] = tip; r.hand('R', tx - sin(a) * cos(d) * REACH - 0.012, ty + sin(d) * REACH - 0.012, tz - cos(a) * cos(d) * REACH);
   const g = r.prop('sticks'); set(g, hx, hy, hz, dip, yaw, 0); if (!g.children.length) return; const [p, q, f] = g.children; p.position.set(0.007, 0.003, 0); q.position.set(-0.007, -0.003, 0); p.rotation.y = -0.045 + gap; q.rotation.y = 0.045 - gap; f.visible = food;
 }
-function eating(r, t, c, { my, mz, bowl, dish }) {
+export function eating(r, t, c, { my, mz, bowl, dish }) {
   const T = dish ? 4.4 : 2.6, q = ((t + r.phase) % T) / T, [bx, by, bz] = bowl, mouth = [0.012, my, mz, 2.15, -0.2, 0.01], over = [bx - 0.01, by + 0.06, bz, 0.75, 0.75, 0.07], dig = [bx - 0.01, by + 0.022, bz + 0.01, 0.75, 0.85, 0.02];
   const keys = dish ? [[0, over, 0], [0.16, [dish[0], dish[1] + 0.05, dish[2], 0.2, 0.85, 0.13], 0], [0.22, [dish[0], dish[1] + 0.012, dish[2], 0.2, 0.9, 0.12], 0], [0.28, [dish[0], dish[1] + 0.02, dish[2], 0.2, 0.9, 0], 1], [0.46, mouth, 1], [0.52, mouth, 0], [0.64, dig, 0], [0.7, [...dig.slice(0, 5), 0], 0], [0.8, mouth, 0], [0.86, mouth, 0], [1, over, 0]] : [[0, over, 0], [0.2, dig, 0], [0.32, [...dig.slice(0, 5), 0], 0], [0.55, mouth, 0], [0.68, mouth, 0], [1, over, 0]];
   const i = keys.findLastIndex(([a]) => a <= q), [a, A, f] = keys[i], [b, Z] = keys[i + 1] ?? [1, over], e = ease((q - a) / Math.max(1e-3, b - a));

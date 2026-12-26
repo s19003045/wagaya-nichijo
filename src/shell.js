@@ -6,6 +6,8 @@ import * as tx from './textures.js';
 import { B, group, at, panel } from './props.js';
 import { PLANTS, DROP, windowBox, slidingSash, trough } from './outdoor.js';
 import { garden, taken } from './garden.js';
+import { TREES, CORE, coast } from './grounds.js';
+import { slab } from './street.js';
 
 const WALL = '#fbf0dc', BASE = '#7a5142', FRAME = '#a4b3bd';
 
@@ -48,7 +50,7 @@ export function buildShell(scene, reg) {
   };
   const wood = texMat(tx.woodFloor), tile = texMat(tx.tileFloor), ceil = new THREE.Group();
   const cream = new THREE.MeshBasicMaterial({ color: '#fdf6e8' }), slat = new THREE.MeshBasicMaterial({ map: tx.woodPanel, color: '#fff2dc' });
-  for (const r of ROOMS) for (const q of r.rects) {
+  for (const r of ROOMS) for (const q of r.outdoor ? [] : r.rects) {
     scene.add(rect(q, 0, r.floor === 'tile' ? tile : wood, r.floor === 'tile' ? 1.2 : 2.3));
     const lowC = ['bar', 'kitchen', 'bath', 'vestibule'].includes(r.id);
     if (!r.open) ceil.add(rect(q, lowC ? 2.42 : H - 0.005, lowC ? slat : cream, 1.6, true));
@@ -118,15 +120,15 @@ function doors(scene, reg) {
 }
 
 function outside(scene, reg) {
-  const land = B(); land.cyl(13.5, 12.6, 0.7, '#a9d58f', 0.2, -0.9, 1.2, { seg: 72 }).cyl(12.7, 9.5, 1.6, '#c99f72', 0.2, -2.45, 1.2, { seg: 72 }).cyl(9.6, 5.6, 1.5, '#b58860', 0.2, -3.9, 1.2, { seg: 48 });
+  const land = B(); land.add(slab(0, 1.1, 0.7), '#a9d58f', CORE[0], -0.9, CORE[1]).add(slab(1, 5, 1.9), '#c99f72', CORE[0], -2.75, CORE[1]).add(slab(4.9, 9.5, 1.9), '#b58860', CORE[0], -4.6, CORE[1]);
   for (let i = 0; i < 5; i++) land.cyl(0.36, 0.38, 0.05, '#efe3cb', -0.95 + Math.sin(i * 1.3) * 0.16, -0.2, 4.35 + i * 0.85, { seg: 12, scale: [1, 1, 0.75] });
   const isl = land.build({ cast: false }); scene.add(isl);
-  const t = B(), tree = (x, z, k, other) => { const c = pick(['#84c07a', '#6fb07a', '#9ccf80']); if (other) return; t.cyl(0.1 * k, 0.16 * k, 1.0 * k, '#a87850', x, -0.2, z); t.ball(0.72 * k, c, x, 1.25 * k, z).ball(0.5 * k, c, x + 0.45 * k, 1.0 * k, z + 0.2 * k).ball(0.52 * k, c, x - 0.42 * k, 1.05 * k, z - 0.1 * k).ball(0.45 * k, '#b5dd95', x + 0.05, 1.62 * k, z + 0.15 * k); };
-  [[7.4, -1.8, 1.15], [8.4, 1.5, 1.3, 1], [7.3, 4.9, 1.05, 1], [7.4, 8.9, 1.0], [2.1, -6.3, 1.15], [-1.6, -6.9, 1.3], [-7.6, -4.9, 1.1], [-9.4, 0.4, 1.2, 1], [-9.9, 6.1, 1.0], [-5.6, 10.2, 1.05]].forEach((a) => tree(...a));
-  for (let i = 0; i < 46; i++) { const a = rnd(0, 6.283), r = rnd(8.6, 12.4), x = Math.cos(a) * r + 0.2, z = Math.sin(a) * r + 1.2; const skip = taken(x, z) || Math.hypot(x - 0.2, z - 1.2) > 12.1, size = i % 3 ? rnd(0.12, 0.26) : 0, col = pick(i % 3 ? ['#8cc77c', '#7dba74'] : ['#ffffff', '#f7b3c2', '#ffe08a']); if (skip) continue; i % 3 ? t.ball(size, col, x, -0.12, z, { seg: 10 }) : t.cyl(0.012, 0.012, 0.2, '#6fa765', x, -0.2, z, { seg: 5 }).ball(0.055, col, x, 0.02, z, { seg: 8 }); }
+  const t = B(), tree = (x, z, k) => { const c = pick(['#84c07a', '#6fb07a', '#9ccf80']); t.cyl(0.1 * k, 0.16 * k, 1.0 * k, '#a87850', x, -0.2, z); t.ball(0.72 * k, c, x, 1.25 * k, z).ball(0.5 * k, c, x + 0.45 * k, 1.0 * k, z + 0.2 * k).ball(0.52 * k, c, x - 0.42 * k, 1.05 * k, z - 0.1 * k).ball(0.45 * k, '#b5dd95', x + 0.05, 1.62 * k, z + 0.15 * k); };
+  TREES.forEach((a) => tree(...a));
+  for (let i = 0; i < 64; i++) { const a = rnd(0, 6.283), r = i > 40 ? coast(Math.PI / 2 - a) - rnd(0.35, 0.8) : rnd(8.6, 12.4), x = Math.cos(a) * r + 0.2, z = Math.sin(a) * r + 1.2; const skip = taken(x, z), size = i % 3 ? rnd(0.12, 0.26) : 0, col = pick(i % 3 ? ['#8cc77c', '#7dba74'] : ['#ffffff', '#f7b3c2', '#ffe08a']); if (skip) continue; i % 3 ? t.ball(size, col, x, -0.12, z, { seg: 10 }) : t.cyl(0.012, 0.012, 0.2, '#6fa765', x, -0.2, z, { seg: 5 }).ball(0.055, col, x, 0.02, z, { seg: 8 }); }
   // 小信箱
   t.box(0.05, 0.75, 0.05, '#a87850', -0.05, -0.2, 5.6).box(0.3, 0.24, 0.22, '#e0635a', -0.05, 0.55, 5.6, { r: 0.05 }).box(0.16, 0.02, 0.02, '#fff4df', -0.05, 0.69, 5.72);
   scene.add(t.build()); garden(scene, reg);
-  const cl = B(); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + rnd(0, 0.4), r = rnd(21, 27), y = rnd(3, 9) - (i % 2) * 7, x = Math.cos(a) * r, z = Math.sin(a) * r; for (let k = 0; k < 5; k++) cl.ball(rnd(0.9, 1.6), '#ffffff', x + (k - 2) * 1.25 * -Math.sin(a), y + (k % 2) * 0.55, z + (k - 2) * 1.25 * Math.cos(a), { scale: [1, 0.72, 1] }); }
+  const cl = B(); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + rnd(0, 0.4), r = rnd(26, 32), y = rnd(3, 9) - (i % 2) * 7, x = Math.cos(a) * r, z = Math.sin(a) * r; for (let k = 0; k < 5; k++) cl.ball(rnd(0.9, 1.6), '#ffffff', x + (k - 2) * 1.25 * -Math.sin(a), y + (k % 2) * 0.55, z + (k - 2) * 1.25 * Math.cos(a), { scale: [1, 0.72, 1] }); }
   const clouds = cl.build({ outline: false, cast: false, receive: false }); clouds.material = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 }); scene.add(clouds); reg.clouds = clouds;
 }

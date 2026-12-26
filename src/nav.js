@@ -1,8 +1,9 @@
+import { gap } from './grounds.js';
 // 走路路徑：把地面切成小格，避開牆與家具，再把折線拉直
 export function makeNav(solids, { r = 0.15, cell = 0.08, x0 = -6, x1 = 4.4, z0 = -3.6, z1 = 7.2 } = {}) {
   const W = Math.ceil((x1 - x0) / cell), H = Math.ceil((z1 - z0) / cell), cost = new Float32Array(W * H);
   const px = (i) => x0 + ((i % W) + 0.5) * cell, pz = (i) => z0 + (Math.floor(i / W) + 0.5) * cell;
-  const dist = (x, z) => { let d = 9; for (const s of solids) { const dx = x - Math.max(s.x0, Math.min(x, s.x1)), dz = z - Math.max(s.z0, Math.min(z, s.z1)); d = Math.min(d, Math.hypot(dx, dz)); } return d; };
+  const dist = (x, z) => { let d = 9; for (const s of solids) d = Math.min(d, gap(s, x, z)); return d; };
   for (let i = 0; i < W * H; i++) { const d = dist(px(i), pz(i)); cost[i] = d < r ? 0 : d < 0.3 ? 1 + (0.3 - d) * 6 : 1; }
   const at = (x, z) => Math.max(0, Math.min(W - 1, Math.floor((x - x0) / cell))) + Math.max(0, Math.min(H - 1, Math.floor((z - z0) / cell))) * W;
   const free = (x, z) => { const c = at(x, z); if (cost[c]) return c; let best = -1, bd = 1e9; for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) { const X = (c % W) + dx, Z = Math.floor(c / W) + dz; if (X < 0 || Z < 0 || X >= W || Z >= H) continue; const i = X + Z * W, d = dx * dx + dz * dz; if (cost[i] && d < bd) { bd = d; best = i; } } return best; };

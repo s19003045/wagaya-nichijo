@@ -1,4 +1,4 @@
-// 每個房間的家具擺放。place(物件, x, z, 朝向, {y, solid})
+// 每個房間的家具擺放。place(物件, x, z, 朝向, {y, solid, top, soft})；top 是跳上去能站的高度（沒寫就是物件頂端），soft 是會彈的床
 // 朝向：S=面南 E=面東 N=面北 W=面西
 import * as THREE from 'three';
 import { X, Z, T } from './plan.js';
@@ -14,10 +14,10 @@ const h2 = T / 2; // 牆面到牆中心
 const ASH = '#f3eadb', ASH2 = '#dccfb9'; // 灰白木紋（主臥室床頭板與書桌）
 
 export function buildRooms(scene, reg) {
-  const place = (o, x, z, ry = S, { y = 0, solid, tilt } = {}) => {
+  const place = (o, x, z, ry = S, { y = 0, solid, tilt, top, soft } = {}) => {
     at(o, x, y, z, ry); if (tilt) o.rotation.z = tilt; scene.add(o);
     o.traverse((c) => c.userData.spin && reg.spins.push(c.userData.spin));
-    if (solid) { const [w, d] = Math.abs(Math.sin(ry)) > 0.7 ? [solid[1], solid[0]] : solid; reg.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+    if (solid) { const [w, d] = Math.abs(Math.sin(ry)) > 0.7 ? [solid[1], solid[0]] : solid; reg.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, soft: !!soft, top: top ?? o.userData.top ?? new THREE.Box3().setFromObject(o).max.y }); }
     return o;
   };
   const wallArt = (w, h, map, x, y, z, ry = S, o = {}) => { const p = panel(w, h, map, x, y, z, { cut: true, ry, ...o }); scene.add(p); return p; };
@@ -156,7 +156,7 @@ export function buildRooms(scene, reg) {
 
     // 吧台：圓弧端朝北
     const sh = new THREE.Shape(), w = 0.27, L = 1.5; sh.moveTo(-w, 0); sh.lineTo(-w, L); sh.absarc(0, L, w, Math.PI, 0, true); sh.lineTo(w, 0); sh.closePath();
-    const c = B(); c.extrude(sh, 0.045, PALE, bx - 0.27, 1.0, 2.94, { rx: -Math.PI / 2 }).cyl(0.03, 0.03, 0.98, '#b9bdb8', bx - 0.27, 0, 1.36).box(0.36, 0.92, 0.7, HONEY, bx - 0.3, 0, 2.58); scene.add(c.build()); reg.solids.push({ x0: bx - 0.54, x1: bx, z0: 1.2, z1: 2.95 });
+    const c = B(); c.extrude(sh, 0.045, PALE, bx - 0.27, 1.0, 2.94, { rx: -Math.PI / 2 }).cyl(0.03, 0.03, 0.98, '#b9bdb8', bx - 0.27, 0, 1.36).box(0.36, 0.92, 0.7, HONEY, bx - 0.3, 0, 2.58); scene.add(c.build()); reg.solids.push({ x0: bx - 0.54, x1: bx, z0: 1.2, z1: 2.95, top: 1.05 });
     const cl = curtain(1.32, 0.95, tx.doodle(0), { folds: 13, depth: 0.018, cut: false }); cl.material.map = null; cl.material.color.set('#fffaf0'); place(cl, bx - 0.02, 2.28, E, { y: 0.51 });
 const o = B(), y = 1.05; o.books(-0.2, 0.06, 0, 0, 0.25, 0.18); place(o.build(), bx - 0.27, 2.78, E, { y });
     // 笛音壺放在木板上、咖啡豆研磨機（深紅機身、琥珀色豆槽）
@@ -241,7 +241,7 @@ const o = B(), y = 1.05; o.books(-0.2, 0.06, 0, 0, 0.25, 0.18); place(o.build(),
       const gm = g0.build(); place(gm, w + 0.12, 4.52, E - 0.15, { y: 0.1 }); gm.rotation.order = 'YXZ'; gm.rotation.x = -0.14; gm.rotation.z = -0.08; place(P.openBox(0.34, 0.26, 0.3, '#c9965a'), w + 0.22, 4.5, E - 0.1, { solid: [0.34, 0.3] }); }
     // 雙人床
     const bw = 1.75, bl = 1.86, bcx = 2.32, bcz = n + 0.05 + bl / 2; { // 灰白木紋床頭板，右邊接同一塊木料的書桌
-      const hb = B(); hb.box(1.84, 1.0, 0.045, ASH, 0, 0, 0, { r: 0.012 }).box(1.86, 0.03, 0.06, ASH2, 0, 0.98, 0); for (let i = 0; i < 22; i++) hb.box(0.004, 0.94, 0.004, ASH2, -0.88 + i * 0.084 + rnd(-0.02, 0.02), 0.02, 0.0225, { r: 0 }); place(hb.build(), 2.32, n + 0.025, S); } place(P.bed(bw, bl, 0.46, '#f3e7cf', tx.dots), bcx, bcz, S, { solid: [bw, bl] });
+      const hb = B(); hb.box(1.84, 1.0, 0.045, ASH, 0, 0, 0, { r: 0.012 }).box(1.86, 0.03, 0.06, ASH2, 0, 0.98, 0); for (let i = 0; i < 22; i++) hb.box(0.004, 0.94, 0.004, ASH2, -0.88 + i * 0.084 + rnd(-0.02, 0.02), 0.02, 0.0225, { r: 0 }); place(hb.build(), 2.32, n + 0.025, S); } place(P.bed(bw, bl, 0.46, '#f3e7cf', tx.dots), bcx, bcz, S, { solid: [bw, bl], top: 0.5, soft: true });
     reg.duvets.mom = place(P.puff(0.8, 0.85, 0.24, '#f79a90'), bcx + 0.42, bcz + 0.36, 0.1, { y: 0.47 }); reg.duvets.dad = place(P.puff(0.78, 0.9, 0.18, '#fbd3b4'), bcx - 0.42, bcz + 0.38, 0.2, { y: 0.47 }); for (const x of [-0.5, 0.5]) place(P.pillow(0.56, 0.36, x < 0 ? '#cfeae0' : '#f4ecd8'), bcx + x, n + 0.3, 0.05, { y: 0.47 });
     // 床邊洗衣籃、收納箱
     const lb = B(); lb.box(0.26, 0.46, 0.26, '#4c4450', 0, 0, 0, { r: 0.03 }).ball(0.18, '#a9bfe6', 0, 0.48, 0, { scale: [1, 0.5, 1] }).ball(0.11, '#ffffff', 0.07, 0.55, 0.05, { scale: [1, 0.6, 1] }); place(lb.build(), 1.26, 5.64, 0.2, { solid: [0.26, 0.26] });
@@ -264,13 +264,13 @@ const o = B(), y = 1.05; o.books(-0.2, 0.06, 0, 0, 0.25, 0.18); place(o.build(),
     const wr = B(); ['#d69a55', '#97463c', '#97463c', '#d69a55', '#97463c', '#97463c', '#e2b06e'].forEach((c, i) => wr.box(0.52, 0.305, 0.5, c, 0, i * 0.305, 0, { r: 0.006 })); place(wr.build(), w + 0.27, -1.24, E, { solid: [0.52, 0.5] });
     // 左床（小春）：深灰＋黃被
     place(B().box(1.92, 1.02, 0.04, '#efe5cf', 0, 0, 0, { r: 0.01 }).box(1.92, 0.03, 0.07, '#dccba6', 0, 1.0, 0.01).build(), w + 0.02, -2.46, E); { const pl = B(); for (let i = 1; i < 6; i++) pl.box(1.9, 0.008, 0.01, '#cdbb95', 0, i * 0.17, 0, { r: 0 }); place(pl.build({ outline: false }), w + 0.042, -2.46, E); }
-    place(P.bed(0.95, 1.86, 0.42, '#d9a566', '#6b6f7a'), w + 0.54, -2.46, S, { solid: [0.95, 1.86] }); reg.duvets.haru = place(P.puff(0.62, 1.15, 0.2, '#f6c95c'), w + 0.46, -2.82, 0.1, { y: 0.43 }); { const o = place(P.pillow(0.5, 0.34, '#93a9cf'), w + 0.5, -1.74, 0.1, { y: 0.43 }); reg.free.push(o); reg.leanPillow = o; let up = false; o.userData.prop = (v) => { if (v === up) return; up = v; v ? (o.position.set(w + 0.4, 0.46, -1.52), o.rotation.set(-1.32, 0, 0)) : (o.position.set(w + 0.5, 0.43, -1.74), o.rotation.set(0, 0.1, 0)); reg.moved = true; }; } // 靠在床頭滑手機時，枕頭立起來墊在背後
+    place(P.bed(0.95, 1.86, 0.42, '#d9a566', '#6b6f7a'), w + 0.54, -2.46, S, { solid: [0.95, 1.86], top: 0.46, soft: true }); reg.duvets.haru = place(P.puff(0.62, 1.15, 0.2, '#f6c95c'), w + 0.46, -2.82, 0.1, { y: 0.43 }); { const o = place(P.pillow(0.5, 0.34, '#93a9cf'), w + 0.5, -1.74, 0.1, { y: 0.43 }); reg.free.push(o); reg.leanPillow = o; let up = false; o.userData.prop = (v) => { if (v === up) return; up = v; v ? (o.position.set(w + 0.4, 0.46, -1.52), o.rotation.set(-1.32, 0, 0)) : (o.position.set(w + 0.5, 0.43, -1.74), o.rotation.set(0, 0.1, 0)); reg.moved = true; }; } // 靠在床頭滑手機時，枕頭立起來墊在背後
     const hd = B(); hd.box(0.16, 0.09, 0.08, '#b8384a', 0, 0.03, 0, { r: 0.038 }).box(0.05, 0.12, 0.05, '#b8384a', 0.03, -0.06, 0, { rz: 0.2 }); place(hd.build(), w + 0.72, -3.0, 0.6, { y: 0.56 });
     // 晾衣架與洗衣籃
     const dk = B(); for (const x of [-0.42, 0.42]) { for (const r of [-0.16, 0.16]) dk.cyl(0.014, 0.014, 1.75, '#c9ced2', x, 0, 0, { rx: r }); dk.box(0.06, 0.1, 0.08, '#4d72c4', x, 0.86, 0).ball(0.035, '#4d72c4', x, 1.74, 0.1).ball(0.035, '#4d72c4', x, 1.74, -0.1); } for (const z of [-0.14, 0.14]) dk.cyl(0.013, 0.013, 0.84, '#c9ced2', 0, 1.32, z, { rz: Math.PI / 2 }); dk.box(0.26, 0.36, 0.03, '#f7ecd4', -0.18, 1.38, 0.14, { r: 0.012 }).box(0.1, 0.34, 0.03, '#b8384a', -0.36, 0.55, 0.05, { r: 0.012 }); place(dk.build(), 0.5, n + 0.2, S);
     place(B().cyl(0.19, 0.15, 0.32, '#7f8fc0', 0, 0, 0, { seg: 18 }).ball(0.16, '#b8384a', 0, 0.33, 0, { scale: [1, 0.35, 1] }).build(), 1.36, -0.7);
     // 窗下矮床（書本墊高）
-    place(P.bed(1.5, 0.78, 0.34, '#d9a566', '#cdbca4'), 2.16, n + 0.42, S, { solid: [1.5, 0.78] }); const mg = B(); for (const x of [1.5, 1.95]) for (let i = 0; i < 7; i++) mg.box(0.24, 0.026, 0.18, pick(BOOKS), x, i * 0.027, n + 0.86, { r: 0.004, ry: rnd(-0.1, 0.1) }); scene.add(mg.build());
+    place(P.bed(1.5, 0.78, 0.34, '#d9a566', '#cdbca4'), 2.16, n + 0.42, S, { solid: [1.5, 0.78], top: 0.38, soft: true }); const mg = B(); for (const x of [1.5, 1.95]) for (let i = 0; i < 7; i++) mg.box(0.24, 0.026, 0.18, pick(BOOKS), x, i * 0.027, n + 0.86, { r: 0.004, ry: rnd(-0.1, 0.1) }); scene.add(mg.build());
     reg.kidToys = place(B().box(0.24, 0.01, 0.2, '#fffdf4', 0.2, 0, 0.12, { ry: 0.3 }).box(0.006, 0.012, 0.2, '#d9cfbd', 0.2, 0, 0.12, { ry: 0.3, r: 0 }).box(0.2, 0.014, 0.15, '#5f9fd6', -0.12, 0, 0.14, { ry: -0.2 }).cyl(0.005, 0.005, 0.13, '#f3c64a', -0.1, 0.018, 0.13, { rx: Math.PI / 2, seg: 6 }).box(0.13, 0.08, 0.07, '#33499a', 0.0, 0.0, -0.16, { r: 0.025 }).ball(0.08, '#33456e', -0.5, 0.03, -0.1, { scale: [1.3, 0.5, 0.8] }).build(), 2.05, n + 0.4, 0, { y: 0.345 }), reg.free.push(reg.kidToys);
     // 小海最喜歡的藍藍：一大一小，睡覺時大的抱在懷裡
     reg.dollBlue = place(P.dollBlue(1), 2.62, n + 0.36, -0.5, { y: 0.345 }); reg.free.push(reg.dollBlue); place(P.dollBlue(0.66), 2.72, n + 0.64, -0.2, { y: 0.345 }); // 枕頭和棉被會被小海踢來踢去，位置由 night.js 決定
@@ -284,7 +284,7 @@ const o = B(), y = 1.05; o.books(-0.2, 0.06, 0, 0, 0.25, 0.18); place(o.build(),
     const cw = P.cabinet(2.4, 2.32, 0.56, HONEY, { cols: 3, handle: null }); for (const x of [-0.72, 0.08, 0.5]) cw.box(0.04, 0.16, 0.012, '#e9e1cf', x, 1.02, 0.3); [['#f7f3ea', 0.5, 1.2], ['#f3a8c0', 0.74, 1.2], ['#ee8f6e', 0.52, 0.86], ['#d95a94', 0.76, 0.84], ['#c9b45a', 0.3, 1.0]].forEach(([c, x, y]) => cw.box(0.19, 0.14, 0.07, c, x, y, 0.33, { r: 0.034 }).box(0.17, 0.06, 0.03, shade(c, -0.09), x, y + 0.075, 0.362, { r: 0.014 }).ball(0.012, '#e3bd5e', x, y + 0.075, 0.385, { seg: 8 }).ring(0.06, 0.006, shade(c, -0.15), x, y + 0.13, 0.32, { arc: Math.PI, scale: [1, 2, 1] }));
     place(cw.build(), e - 0.29, -2.16, W, { solid: [2.4, 0.56] }); const nx = e - 0.6; wallArt(0.3, 0.3, tx.doodle(3), nx, 1.72, -2.1, W, { cut: false }); wallArt(0.3, 0.42, tx.notes, nx, 1.6, -1.55, W, { cut: false });
     // 右床（小夏）：深灰＋白被
-    place(P.bed(0.92, 1.86, 0.4, '#8a6a52', '#6b6f7a'), 3.08, -1.86, S, { solid: [0.92, 1.86] }); reg.duvets.natsu = place(P.puff(0.7, 0.8, 0.2, '#fff6e2'), 3.1, -2.2, 0.2, { y: 0.41 }); place(P.pillow(0.52, 0.36, '#a9b7c6'), 3.12, -1.16, 0.08, { y: 0.41 }); const cu = P.pillow(0.36, 0.36, '#f4f0e2'); place(cu, 3.36, -2.6, -0.2, { y: 0.55 }); cu.rotation.x = 1.1;
+    place(P.bed(0.92, 1.86, 0.4, '#8a6a52', '#6b6f7a'), 3.08, -1.86, S, { solid: [0.92, 1.86], top: 0.44, soft: true }); reg.duvets.natsu = place(P.puff(0.7, 0.8, 0.2, '#fff6e2'), 3.1, -2.2, 0.2, { y: 0.41 }); place(P.pillow(0.52, 0.36, '#a9b7c6'), 3.12, -1.16, 0.08, { y: 0.41 }); const cu = P.pillow(0.36, 0.36, '#f4f0e2'); place(cu, 3.36, -2.6, -0.2, { y: 0.55 }); cu.rotation.x = 1.1;
     // 窄窗凹間：抽屜櫃、電子琴、藍色玩偶
     place(P.cabinet(0.56, 0.95, 0.44, HONEY, { cols: 1, rows: 4 }).build(), e - 0.23, -0.52, W, { solid: [0.56, 0.44] }); place(B().box(0.2, 0.12, 0.16, '#7fb4dd', 0, 0, 0).box(0.3, 0.1, 0.2, '#c99a62', 0.02, 0, -0.1).build(), e - 0.22, -0.46, W, { y: 0.95 });
 // 白色電鋼琴：平常蓋著奶油色麋鹿琴罩，彈的時候才掀開

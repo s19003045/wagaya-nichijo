@@ -9,6 +9,7 @@ const DARK = '#5b4038', CREAM = '#f7ead0', HONEY = '#dea763', PALE = '#efd9ae';
 export const group = (...o) => { const g = new THREE.Group(); o.forEach((x) => x && g.add(x)); return g; };
 export const at = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; return o; };
 
+const seat = (o, top) => { o.userData.top = top; return o; }; // 椅子能站的高度是椅面，不是椅背
 export function diningChair(extra) {
   const b = B();
   for (const x of [-0.18, 0.18]) { b.cyl(0.022, 0.028, 0.42, DARK, x, 0, 0.17); b.box(0.045, 0.98, 0.045, DARK, x, 0, -0.2, { rx: -0.09 }); }
@@ -17,7 +18,7 @@ export function diningChair(extra) {
   for (const x of [-0.09, 0.09]) b.box(0.035, 0.34, 0.03, DARK, x, 0.58, -0.225, { rx: -0.09 });
   for (const y of [0.66, 0.78]) for (const r of [-0.75, 0.75]) b.box(0.18, 0.025, 0.024, DARK, 0, y, -0.228, { rz: r });
   extra?.(b);
-  return b.build();
+  return seat(b.build(), 0.5);
 }
 
 export function officeChair(color, base = '#3e3f4a') {
@@ -26,7 +27,7 @@ export function officeChair(color, base = '#3e3f4a') {
   b.cyl(0.03, 0.03, 0.34, base, 0, 0.08, 0).box(0.48, 0.09, 0.46, color === '#b7dd4a' ? base : color, 0, 0.42, 0, { r: 0.04 });
   b.box(0.06, 0.4, 0.05, base, 0, 0.42, -0.24).box(0.44, 0.56, 0.06, color, 0, 0.6, -0.24, { r: 0.03, rx: -0.1 });
   if (color === '#b7dd4a') { b.box(0.28, 0.15, 0.07, color, 0, 1.2, -0.28, { r: 0.034 }); for (const x of [-0.27, 0.27]) b.box(0.05, 0.03, 0.26, base, x, 0.68, -0.05).box(0.035, 0.24, 0.05, base, x, 0.46, -0.08); }
-  return b.build();
+  return seat(b.build(), 0.51);
 }
 
 export function table(w, d, h, top, leg, { t = 0.06, l = 0.1, apron = true } = {}) {

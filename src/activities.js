@@ -1,5 +1,6 @@
 // 每個活動：在哪裡做、什麼姿勢、拿什麼。
 // spot = [站位x, 站位z, 走到這裡再就位的 x, z, 朝向]；朝向 S=0 E=90 N=180 W=-90 度
+import { indoors, stroll, STREET, COURT, BIKES, RIDE } from './grounds.js';
 const S = 0, E = Math.PI / 2, N = Math.PI, W = -Math.PI / 2;
 
 // 餐桌座位、床位、書桌固定給各人。孩子房面向窗戶時左床是小春、右床是小夏；書房面向書桌時左邊（靠門）是小夏、右邊是小春
@@ -21,7 +22,7 @@ const BEDSIDE = [0.9, -2.12, 1.32, -2.0, E], FOOT = [2.5, 5.62, 2.2, 5.98, S];
 // 並肩坐著說話的位置：兩個人微微轉向對方。COUPLE 是主臥室床尾；ASIDE 是坐在各個孩子的床邊 [大人, 孩子]
 const TOWARD = 0.42, COUPLE = { dad: [1.94, 5.62, 1.9, 5.98, S + TOWARD], mom: [2.5, 5.62, 2.2, 5.98, S - TOWARD] };
 const ASIDE = { haru: [[0.9, -1.96, 1.32, -1.9, E + TOWARD], [0.9, -2.5, 1.3, -2.3, E - TOWARD]], natsu: [[2.8, -1.92, 2.3, -2.0, W - TOWARD], [2.8, -2.44, 2.3, -2.2, W + TOWARD]], umi: [[1.74, -2.78, 1.76, -2.4, S + TOWARD], [2.28, -2.78, 2.26, -2.4, S - TOWARD]] }, EDGE = { haru: 0.55, natsu: 0.53, umi: 0.47 };
-export const ROOM_OF = (x, z) => (z > 3.75 && x > 0 ? 'piano' : z < 0 ? (x > 0 ? 'bedroom' : x > -3.1 ? 'study' : z < -1.9 ? 'balcony' : 'kitchen') : x < -4.15 && z > 1.35 ? 'bath' : x < -3.1 ? 'kitchen' : x < -1.5 ? 'bar' : 'living');
+export const ROOM_OF = (x, z) => (!indoors(x, z) ? 'yard' : z > 3.75 && x > 0 ? 'piano' : z < 0 ? (x > 0 ? 'bedroom' : x > -3.1 ? 'study' : z < -1.9 ? 'balcony' : 'kitchen') : x < -4.15 && z > 1.35 ? 'bath' : x < -3.1 ? 'kitchen' : x < -1.5 ? 'bar' : 'living');
 
 // soil：盆土高；canY：澆水壺高（要高過窗台）；reach：手伸出窗外多遠；room：這裡的窗簾會先拉開
 const water = (spot, soil, canY, reach, room) => ({ spots: [spot], pose: 'water', props: ['can', 'drops'], kind: 'home', waterY: soil, canY, reach, curtain: room && [room, true] });
@@ -41,6 +42,20 @@ const church = (m) => (m < 855 ? '去教會' : m < 870 ? '在教會' : m < 960 ?
 const STAND_EAT = { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'standEat', props: ['rice', 'side'], kind: 'meal', screen: 'video', via: [1.98, 1.13, 'on-meal'] };
 // 一家人相處的時刻：value 是哪一種（couple 談心、child 單獨聊天、game 桌遊）；host 是大人，會拍拍孩子的肩膀；cups 是杯子放在餐桌上
 const sideBy = (kid) => ({ by: { dad: ASIDE[kid][0], mom: ASIDE[kid][0] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE[kid], host: true, value: 'child', kid }), beside = { by: { haru: ASIDE.haru[1], natsu: ASIDE.natsu[1], umi: ASIDE.umi[1] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE, value: 'child' };
+// 庭園裡的運動：先坐下來穿鞋再出門。roam 是一邊做一邊移動，傳回跑（騎）了幾公尺之後的 [x, z, 朝向]；wet 是下雨時改在家裡做什麼
+const LACE = { among: SHOE_SEAT, pose: 'lace', hold: 3.8, text: '穿鞋子', props: [] }, WET = { dad: '開發軟體', mom: '看書', haru: '畫畫', natsu: '拉筋劈腿', umi: '玩積木' };
+const outside = (o) => ({ kind: 'sport', yard: true, props: [], wet: WET, legs: (id) => [LACE, ...o.stage(id).map((l) => ({ hold: 1e9, ...l }))], ...o });
+// 在街道上的位置：[從院子門口往前幾公尺, 離中線幾公尺]。跑步靠裡側、騎車靠右；一起騎的兩個孩子一內一外，超車時不會疊在一起
+const LANE = { dad: [0.9, 0.32], mom: [0.3, 0.92], haru: [-1.7, 0.92], natsu: [-1.4, 0.32], umi: [2.3, 0.92] }, PEDAL = { dad: [-4.4, -0.7], mom: [-4.4, -0.7], natsu: [-5.4, -0.98], haru: [-5.4, -0.98], umi: [-3.2, -0.44] };
+const along = (d0, side) => ({ to: (([x, z, ry]) => [x, z, x, z, ry])(STREET.at(d0, side)), roam: (d) => STREET.at(d0 + d, side) });
+// 羽球場上四個人的位置：爸媽一邊、孩子一邊
+const COURT_AT = { mom: [COURT.x - 1.5, COURT.z - 0.55, E], dad: [COURT.x - 1.75, COURT.z + 0.6, E], umi: [COURT.x + 1.45, COURT.z - 0.5, W], natsu: [COURT.x + 1.75, COURT.z + 0.6, W], haru: [COURT.x + 1.75, COURT.z + 0.6, W] };
+// 拍照時走來走去的地方：[x, z, 對著哪裡 x, z, 蹲不蹲, 拍出來是哪一張]。SHOTS 拍庭園的花草和錦鯉，GAME 拍大家運動
+const SHOTS = [[2.1, 8.85, 2.1, 7.6, 0, 0], [-3.05, 5.3, -4.3, 6.2, 1, 1], [6.9, 3.6, 8.7, 1.6, 0, 3], [-1.35, 8.6, -1.0, 10.4, 0, 2], [-4.6, 5.0, -4.2, 4.4, 1, 0]], GAME = [[0.05, 12.1, 3.5, 10.4, 0, 2], [-2.3, 13.15, -2.0, 15.2, 0, 2], [1.7, 12.9, 3.6, 10.4, 1, 2], [-4.4, 12.75, -4.6, 14.6, 1, 2], [6.75, 12.25, 4.0, 10.4, 0, 2]];
+const stand = ([x, z, tx, tz, low, pic]) => ({ to: [x, z, x, z, Math.atan2(tx - x, tz - z)], low: !!low, pic });
+export const TOUR = { alone: SHOTS.map(stand), sport: GAME.map(stand) };
+// 說借過的孩子站的地方：客廳這側、主臥室裡面
+const NUDGE = [[0.95, 2.62, 0.95, 2.62, S], [0.98, 4.4, 0.98, 4.4, N]];
 const cook = { spots: [[-4.5, -1.0, -4.5, -0.9, N]], pose: 'stir', props: ['wok', 'spatula', 'apron'], kind: 'cook' };
 // opens：做這件事時會打開（或關上）哪扇門；carry：接著去料理時手上端著；bring：走過來時手上拿著；bench：用到哪張琴椅
 export const ACTS = {
@@ -90,10 +105,10 @@ export const ACTS = {
   洗碗: { spots: [[-5.03, -0.3, -4.8, -0.3, W]], pose: 'dishes', props: ['plate', 'suds', 'apron'], kind: 'chore' },
   上班: away('在公司', { pack: true, work: true }),
   公司開會: away('在公司開會', { pack: true, work: true }),
+  約會吃中餐: away((m, id) => (id === 'mom' ? '和爸爸在外面約會吃中餐' : '和媽媽在外面約會吃中餐'), { pack: true, work: true }),
   上學: away('在學校', { pack: true }),
   上教會: away(church),
   '去文具店買文具': away('去文具店買文具', { home: 'shop' }),
-  外出運動: away('外出運動'),
   去跳舞運動: away('去跳舞運動'),
   外出採買: away('外出採買', { home: 'grocery' }),
   冰箱放食材: { spots: [[-0.36, -2.4, -0.7, -2.2, N]], pose: 'fetch', props: ['grocery'], kind: 'chore', opens: ['fridge'], bring: 'grocery' },
@@ -104,7 +119,14 @@ export const ACTS = {
   拉筋: { spots: [[0.0, 1.12, -0.2, 1.75, E]], pose: 'stretch', props: [], kind: 'sport' },
   超慢跑: { spots: [[0.1, 1.12, 0.1, 1.7, E]], pose: 'jog', props: [], kind: 'sport' },
   伏地挺身: { spots: [[-0.1, 1.12, -0.2, 1.75, E]], pose: 'pushup', props: [], kind: 'sport' },
-  引體向上: { spots: [[0.7, 3.44, 0.7, 3.05, N]], pose: 'pullup', props: [], kind: 'sport' },
+  // 單槓架在主臥室門口。爸爸拉單槓時，小夏或小海會跑來說借過，在門口鑽進鑽出；小海自己也會吊上去盪來盪去
+  引體向上: { spots: [[0.7, 3.44, 0.7, 3.05, N]], pose: 'pullup', props: ['sweat'], kind: 'sport', keep: '主臥室門' },
+  盪單槓: { by: { umi: [0.7, 3.44, 0.7, 3.05, N] }, pose: 'swing', props: [], kind: 'sport', keep: '主臥室門' },
+  跟爸爸說借過: { by: { natsu: NUDGE[0], umi: NUDGE[0] }, pose: 'squeeze', props: [], kind: 'sport', legs: () => [[0, 1.3, '爸爸，借過～'], [1, 0.8, '借過～'], [0, 0.8, '再借過一下～'], [1, 0.9, '借過、借過～', 'giggle'], [0, 1e9, '嘻嘻', 'giggle']].map(([i, hold, call, pose = 'squeeze']) => ({ to: NUDGE[i], hold, call, pose })) },
+  // 爸爸睡前偶爾小酌；一週煮一次宵夜配啤酒，從爐子上端到餐桌
+  小酌紅酒: { by: { dad: SEAT.dad }, pose: 'sip', props: ['goblet'], kind: 'meal', dim: 0.7, tidy: true },
+  煮宵夜: { ...cook, dim: 0.8 },
+  吃宵夜配啤酒: { by: { dad: SEAT.dad }, pose: 'supper', props: ['snack', 'beer'], kind: 'meal', dim: 0.8, tidy: true, via: [PICK.dad[2], PICK.dad[3], 'on-snack'] },
   開發軟體: { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'type', props: [], kind: 'screen', screen: 'code' },
   '看 YouTube': { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'watch', props: [], kind: 'screen', screen: 'video' },
   '澆花（客廳）': water([3.74, 1.5, 3.5, 1.5, E], 1.12, 1.33, 0.12),
@@ -118,6 +140,24 @@ export const ACTS = {
   看書: { by: { ...DESK, dad: SEAT.dad }, pose: 'read', props: ['novel'], kind: 'read' },
   用筆電: { by: { mom: DESK.mom }, pose: 'laptop', props: ['laptop'], kind: 'screen' },
   讀書: { by: DESK, pose: 'write', props: ['workbook'], kind: 'read', lapse: ['haru'] }, // lapse：寫一寫就分心去滑手機的人
+  // 假日在外面：沿著街道慢跑、騎腳踏車，在庭園打羽球；小春拿著相機到處拍
+  沿著街道慢跑: outside({ pose: 'run', speed: 2.7, stage: (id) => [along(...LANE[id])] }),
+  騎腳踏車: outside({ pose: 'bike', speed: 4.3, stage: (id) => { const [x, z, ry] = BIKES[RIDE[id]]; return [{ to: [x + 0.42, z - 0.1, x + 0.42, z - 0.1, ry - 1.2], pose: 'stand', hold: 1.1, text: '牽腳踏車', roam: null }, { ...along(...PEDAL[id]), props: ['bike'], riding: true }]; } }),
+  打羽球: outside({ pose: 'shuttle', stage: (id) => [{ to: (([x, z, ry]) => [x, z, x, z, ry])(COURT_AT[id]), props: ['racket'] }] }),
+  庭園攝影: outside({ pose: 'photo', kind: 'hobby', tour: true, stage: () => [{ ...TOUR.alone[0], props: ['camera', 'flash', 'snap'] }] }),
+  // 爸媽並肩在庭園裡慢慢走、邊走邊聊；下雨就共撐一把傘繼續走（wet 沒有寫，就不會改在屋裡）
+  庭園散步聊天: outside({ pose: 'stroll', kind: 'heart', value: 'couple', speed: 0.8, wet: null, stage: (id) => { const side = id === 'dad' ? 0.24 : -0.24, [x, z, ry] = stroll(0, side); return [{ to: [x, z, x, z, ry], roam: (d) => stroll(d, side) }]; } }),
+  // 孩子們喜歡做的事
+  畫畫: { by: { haru: DESK.haru }, pose: 'paint', props: ['sketch', 'brushP'], kind: 'hobby' },
+  拉筋劈腿: { by: { natsu: [-0.35, 1.3, -0.35, 1.75, E] }, pose: 'splits', props: ['mat'], kind: 'sport' },
+  跳舞: { by: { natsu: [-0.45, 1.35, -0.45, 1.75, S] }, pose: 'dance', props: ['speaker', 'notes'], kind: 'sport' },
+  跳高碰門框: { by: { umi: [0.62, -0.24, 0.62, -0.5, S] }, pose: 'reach', props: ['flash'], kind: 'sport', keep: '小孩們的臥室門' },
+  玩積木: { by: { umi: [1.6, -2.02, 1.66, -1.6, S] }, pose: 'blocks', props: ['bricks'], kind: 'hobby' },
+  發明小東西: { by: { umi: SEAT.natsu }, pose: 'invent', props: ['gadget', 'driver'], kind: 'hobby', tidy: true },
+  做實驗: { by: { umi: SEAT.natsu }, pose: 'lab', props: ['lab', 'tubeR', 'goggles'], kind: 'hobby', tidy: true },
+  // 颱風假：全家圍著餐桌做手工藝，下午吃剛出爐的點心
+  一起做手工藝: { by: { ...SEAT, umi: [3.02, 1.06, 2.96, 1.56, -2.2] }, pose: 'craft', props: ['craft', 'scissors'], kind: 'hobby', chair: ['mom', 'haru'], tidy: true },
+  吃剛烤好的點心: { by: SEAT, pose: 'eat', props: ['bread'], kind: 'meal', chair: ['mom', 'haru'], tidy: true },
   做手工藝: { by: DESK, pose: 'craft', props: ['craft', 'scissors'], kind: 'hobby' },
   滑手機: { by: DESK, pose: 'phone', props: ['phone'], kind: 'screen' },
   用平板: { by: DESK, pose: 'tablet', props: ['tablet'], kind: 'screen' },
@@ -136,4 +176,4 @@ export const ACTS = {
   用客廳電腦: { by: { mom: PC, natsu: PC, haru: PC }, pose: 'sitType', props: [], kind: 'screen', screen: 'web', pc: true },
   看雜誌: { by: { umi: [2.02, -3.02, 2.2, -2.4, E] }, pose: 'prone', props: ['magazine'], kind: 'read', y: { umi: 0.37 } },
 };
-export const KINDS = { heart: ['談心・陪伴', '#ff9d7e'], sleep: ['休息', '#b9c3ea'], night: ['半夜抽筋', '#f3a0a8'], care: ['盥洗・更衣', '#a9dde6'], cook: ['料理', '#f7b98c'], meal: ['用餐', '#f9d774'], out: ['外出', '#d8cfc0'], read: ['閱讀・讀經', '#a8d8a0'], hobby: ['手工藝・鋼琴', '#f3add0'], screen: ['電腦・手機', '#c9b3ec'], sport: ['運動', '#f39c94'], chore: ['家事', '#cbd667'], home: ['澆花・窗簾', '#7fc99a'] };
+export const KINDS = { heart: ['談心・陪伴', '#ff9d7e'], sleep: ['休息', '#b9c3ea'], night: ['半夜抽筋', '#f3a0a8'], care: ['盥洗・更衣', '#a9dde6'], cook: ['料理', '#f7b98c'], meal: ['用餐', '#f9d774'], out: ['外出', '#d8cfc0'], read: ['閱讀・讀經', '#a8d8a0'], hobby: ['手工藝・鋼琴・攝影', '#f3add0'], screen: ['電腦・手機', '#c9b3ec'], sport: ['運動', '#f39c94'], chore: ['家事', '#cbd667'], home: ['澆花・窗簾', '#7fc99a'] };

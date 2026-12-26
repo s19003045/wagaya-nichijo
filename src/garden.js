@@ -3,19 +3,22 @@
 import * as THREE from 'three';
 import { canvasTex, glowMat, texMat } from './kit.js';
 import { B, group, at } from './props.js';
+import { G, STREET, COURT, GATE, POND, SHRUBS, BIKES, shore, offStreet } from './grounds.js';
+import { bicycle } from './sports.js';
+import { street } from './street.js';
 
-const G = -0.2, PI = Math.PI, LEAF = ['#7dba6a', '#6fb07a', '#8cc77c', '#9ccf80'], STONE = ['#a9a79c', '#bdb9ab', '#98978f', '#c9c4b4'];
+const PI = Math.PI, LEAF = ['#7dba6a', '#6fb07a', '#8cc77c', '#9ccf80'], STONE = ['#a9a79c', '#bdb9ab', '#98978f', '#c9c4b4'];
 let seed = 20261; const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); }, P = (l) => l[Math.floor(R() * l.length)];
-const POND = [-4.75, 6.45], shore = (a) => 1.62 + 0.5 * Math.cos(2 * a) + 0.1 * Math.sin(3 * a + 0.6);
 
 // 原本隨機撒的灌木和小花要避開的地方：[x, z, 半徑]
-const BUSY = [[...POND, 3.1], [-8.4, 3.0, 2.2], [-8.4, -1.4, 2.2], [6.4, 1.6, 2.1], [6.7, 6.3, 1.9], [-1.1, 10.5, 1.5], [8.6, 1.2, 1.2], [-3.4, -5.5, 1.2]];
-export const taken = (x, z) => BUSY.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
+const BUSY = [[...POND, 3.1], [-8.4, 3.0, 2.2], [-8.4, -1.4, 2.2], [6.4, 1.6, 2.1], [6.7, 6.3, 1.9], [-1.1, 10.5, 1.5], [8.6, 1.2, 1.2], [-3.4, -5.5, 1.2], [2.0, 10.4, 2.1], [5.0, 10.4, 2.1], [-3.6, 11.5, 1.4]];
+export const taken = (x, z) => offStreet(x, z) < STREET.half + STREET.walk + 0.35 || (Math.abs(x - GATE) < 1 && z > 8) || BUSY.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
 
 export function garden(scene, reg) {
   const b = B(), f = B(); // b：有墨線的主體；f：小花小葉，不描邊
   reg.garden = [];
 
+  sports(scene, reg);
   // ---- 小徑：從大門一路到院子門口 ----
   for (let i = 0; i < 6; i++) b.cyl(0.34, 0.37, 0.05, '#efe3cb', -1.0 + Math.sin(i * 1.3 + 0.2) * 0.16, G, 8.6 + i * 0.82, { seg: 12, scale: [1, 1, 0.75] });
   for (const [x, z] of [[-1.75, 5.35], [-2.35, 5.65]]) b.cyl(0.27, 0.3, 0.05, '#ddd6c4', x, G, z, { seg: 10, scale: [1, 1, 0.8] });
@@ -50,6 +53,7 @@ export function garden(scene, reg) {
   lantern(-2.35, 4.95); lantern(-7.35, 7.35, 1.15); lantern(-7.0, 1.95, 0.85);
   for (const [x, z] of [[-1.75, 6.6], [-0.42, 7.9], [-1.75, 8.9], [-0.35, 9.7], [-1.75, 11.2], [-0.35, 11.9]]) { b.cyl(0.018, 0.018, 0.2, '#5a5560', x, G, z, { seg: 6 }).cyl(0.03, 0.07, 0.05, '#5a5560', x, G + 0.27, z, { seg: 10 }); glow(0.08, 0.075, 0.08, x, G + 0.195, z); halo(x, z, 0.55); }
 
+  street(scene, reg, { glow, halo });
   { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), haloMat, spots.length), m = new THREE.Matrix4(); spots.forEach(([x, z, r], i) => im.setMatrixAt(i, m.makeScale(r, 1, r).setPosition(x, G + 0.07 + i * 0.002, z))); im.renderOrder = 2; scene.add(im); reg.garden.push((t, min) => { const k = min < 330 ? 1 : min < 390 ? (390 - min) / 60 : min < 1050 ? 0 : Math.min(1, (min - 1050) / 70); im.visible = k > 0.01; haloMat.opacity = 0.75 * k; }); }
 
   // ---- 枯山水：耙出水紋的白砂、三塊石頭與青苔 ----
@@ -73,7 +77,7 @@ export function garden(scene, reg) {
   const edge = (x0, x1, z) => { for (let x = x0; x < x1; x += 0.24) b.box(0.21, 0.09, 0.1, P(['#d98f6a', '#cf835f', '#e09c78']), x + 0.1, G, z, { r: 0 }); };
   b.box(3.9, 0.05, 0.55, '#8a6248', -3.9, G, 4.42, { r: 0.02 }); edge(-5.88, -1.98, 4.74); for (let i = 0; i < 8; i++) { const x = -5.6 + i * 0.48, z = 4.4 + (i % 2) * 0.08; b.ball(0.24, P(LEAF), x, G + 0.17, z, { seg: 9, scale: [1.05, 0.85, 0.95] }); const c = P([['#7f9fe0', '#a9bdf0'], ['#b08fe0', '#cfb8f0'], ['#f0a0c4', '#f9c8dc']]); for (let q = 0; q < 5; q++) b.ball(0.095, c[q % 2], x + Math.cos(q * 1.4) * 0.14, G + 0.35 + (q % 2) * 0.05, z + Math.sin(q * 1.4) * 0.12, { seg: 7 }); } // 繡球花
   b.box(4.1, 0.05, 0.62, '#8a6248', 2.1, G, 7.6, { r: 0.02 }); edge(0.05, 4.15, 7.95); for (let i = 0; i < 9; i++) { const x = 0.3 + i * 0.45, z = 7.5 + (i % 2) * 0.12, h = 0.72 + (i % 3) * 0.12; b.cyl(0.017, 0.021, h, '#6fa84f', x, G, z, { seg: 6 }); for (const q of [-1, 1]) f.ball(0.1, '#7dba5a', x + q * 0.1, G + h * 0.5 + q * 0.05, z, { seg: 7, scale: [1.2, 0.2, 0.65], rz: q * 0.4 }); const y = G + h; for (let q = 0; q < 12; q++) f.box(0.05, 0.105, 0.012, q % 2 ? '#ffd23f' : '#f8bd2c', x + Math.cos(q * 0.524) * 0.125, y - 0.052 + Math.sin(q * 0.524) * 0.09, z + 0.05 + Math.sin(q * 0.524) * -0.075, { r: 0, rx: -0.7, rz: q * 0.524 - PI / 2 }); b.cyl(0.082, 0.082, 0.03, '#7a4a30', x, y - 0.015, z + 0.055, { seg: 12, rx: 0.87 }); } // 向日葵
-  for (const [x, z, k, c] of [[-0.42, 4.4, 0.2, 0], [-0.4, 5.0, 0.24, 1], [-0.42, 6.55, 0.23, 0], [-0.4, 7.2, 0.2, 1], [-2.1, 7.95, 0.34, 1], [-7.4, 6.2, 0.4, 0], [-6.1, 8.45, 0.36, 1], [-3.3, 8.35, 0.3, 0], [5.2, 7.5, 0.34, 0], [4.95, -3.6, 0.34, 1], [5.35, 3.55, 0.3, 0], [-6.75, 3.95, 0.3, 1], [-6.8, -3.3, 0.34, 0], [-0.4, -4.4, 0.32, 1], [1.3, -4.5, 0.3, 0]]) { b.ball(k, P(LEAF), x, G + k * 0.45, z, { seg: 9, scale: [1.05, 0.82, 1] }); for (let i = 0; i < 16; i++) { const a = i * 2.4, q = 1 - (i + 0.5) / 18, r = Math.sqrt(1 - q * q) * k; f.ball(k * 0.13 + 0.008, c ? P(['#f06aa0', '#f79ac0']) : P(['#ffffff', '#ffd9e4', '#f7b3c2']), x + Math.cos(a) * r * 1.03, G + k * 0.45 + q * k * 0.84, z + Math.sin(a) * r * 0.99, { seg: 6 }); } } // 杜鵑
+  for (const [x, z, k, c] of SHRUBS) { b.ball(k, P(LEAF), x, G + k * 0.45, z, { seg: 9, scale: [1.05, 0.82, 1] }); for (let i = 0; i < 16; i++) { const a = i * 2.4, q = 1 - (i + 0.5) / 18, r = Math.sqrt(1 - q * q) * k; f.ball(k * 0.13 + 0.008, c ? P(['#f06aa0', '#f79ac0']) : P(['#ffffff', '#ffd9e4', '#f7b3c2']), x + Math.cos(a) * r * 1.03, G + k * 0.45 + q * k * 0.84, z + Math.sin(a) * r * 0.99, { seg: 6 }); } } // 杜鵑
 
   // ---- 菜圃 ----
   for (const [z, kind] of [[0.95, 0], [2.05, 1]]) { const x = 6.35; for (const q of [-1, 1]) b.box(1.9, 0.2, 0.05, '#c98f58', x, G, z + q * 0.36, { r: 0.012 }).box(0.05, 0.2, 0.72, '#c98f58', x + q * 0.93, G, z, { r: 0.012 }); b.box(1.82, 0.15, 0.68, '#7a5640', x, G, z, { r: 0.01 });
@@ -83,17 +87,31 @@ export function garden(scene, reg) {
   // ---- 雞蛋花樹下的長椅與小圓桌 ----
   { const g = B(); for (let i = 0; i < 4; i++) g.box(1.15, 0.03, 0.085, '#d9a566', 0, 0.4, -0.15 + i * 0.1, { r: 0.01 }); for (let i = 0; i < 3; i++) g.box(1.15, 0.085, 0.028, '#d9a566', 0, 0.52 + i * 0.115, -0.24 - i * 0.02, { r: 0.01, rx: -0.14 }); for (const x of [-0.5, 0.5]) g.box(0.05, 0.4, 0.05, '#5b4038', x, 0, 0.12).box(0.05, 0.86, 0.05, '#5b4038', x, 0, -0.23, { rx: -0.05 }).box(0.05, 0.04, 0.4, '#5b4038', x, 0.6, -0.04).box(0.05, 0.2, 0.04, '#5b4038', x, 0.41, 0.13); scene.add(at(g.build(), 6.35, G, 6.35, -PI / 2 + 0.25)); b.cyl(0.26, 0.26, 0.03, '#e8c48e', 5.65, G + 0.42, 6.0, { seg: 18 }).cyl(0.03, 0.04, 0.42, '#5b4038', 5.65, G, 6.0, { seg: 8 }).cyl(0.15, 0.17, 0.025, '#5b4038', 5.65, G, 6.0, { seg: 12 }).cyl(0.035, 0.028, 0.1, '#bfe6ee', 5.6, G + 0.45, 5.92, { seg: 10 }).cyl(0.03, 0.026, 0.06, '#f6cf6b', 5.6, G + 0.455, 5.92, { seg: 10 }).cyl(0.09, 0.07, 0.03, '#fffdf9', 5.72, G + 0.45, 6.07, { seg: 14 }).ball(0.034, '#f0a03c', 5.7, G + 0.5, 6.05, { seg: 7 }).ball(0.034, '#e8776a', 5.755, G + 0.5, 6.09, { seg: 7 }); }
 
-  // ---- 院子門口：九重葛拱門、竹籬笆 ----
+  // ---- 院子門口：九重葛拱門 ----
   { const x = -1.02, z = 10.3; for (const q of [-1, 1]) b.box(0.08, 1.6, 0.08, '#b9835a', x + q * 0.68, G, z).box(0.06, 1.55, 0.06, '#b9835a', x + q * 0.68, G, z + 0.34); for (let i = 0; i <= 6; i++) { const a = (i / 6) * PI; b.box(0.05, 0.05, 0.46, '#c9956a', x - Math.cos(a) * 0.68, G + 1.6 + Math.sin(a) * 0.4, z + 0.17, { r: 0.01 }); }
-    for (let i = 0; i < 40; i++) { const u = i / 39, a = u * PI, side = u < 0.22 ? -1 : u > 0.78 ? 1 : 0, px = side ? x + side * 0.7 : x - Math.cos(((u - 0.22) / 0.56) * PI) * 0.72, py = side ? G + 0.45 + (side < 0 ? u / 0.22 : (1 - u) / 0.22) * 1.2 : G + 1.66 + Math.sin(((u - 0.22) / 0.56) * PI) * 0.42, pz = z + 0.17 + Math.sin(a * 9) * 0.16; (i % 3 ? f : b).ball(R(0.09, 0.15), i % 3 ? P(['#e8478f', '#f06aa8', '#d9367f']) : P(LEAF), px + R(-0.06, 0.06), py, pz, { seg: 7 }); }
-    for (let i = 0; i < 118; i++) { const a = PI / 2 + 0.09 + (i / 118) * (PI * 2 - 0.19), fr = 12.55; b.cyl(0.03, 0.03, 0.42 + (i % 2) * 0.06, i % 2 ? '#cfc07a' : '#c2b26b', 0.2 + Math.cos(a) * fr, G, 1.2 + Math.sin(a) * fr, { seg: 5 }); }
-    for (const y of [0.14, 0.32]) b.add(new THREE.TorusGeometry(12.52, 0.016, 4, 118, PI * 2 - 0.19), '#a8965a', 0.2, G + y, 1.2, { rx: PI / 2, rz: PI / 2 + 0.095 }); }
+    for (let i = 0; i < 40; i++) { const u = i / 39, a = u * PI, side = u < 0.22 ? -1 : u > 0.78 ? 1 : 0, px = side ? x + side * 0.7 : x - Math.cos(((u - 0.22) / 0.56) * PI) * 0.72, py = side ? G + 0.45 + (side < 0 ? u / 0.22 : (1 - u) / 0.22) * 1.2 : G + 1.66 + Math.sin(((u - 0.22) / 0.56) * PI) * 0.42, pz = z + 0.17 + Math.sin(a * 9) * 0.16; (i % 3 ? f : b).ball(R(0.09, 0.15), i % 3 ? P(['#e8478f', '#f06aa8', '#d9367f']) : P(LEAF), px + R(-0.06, 0.06), py, pz, { seg: 7 }); } }
 
   // ---- 草叢：一撮一撮的 ----
-  for (let i = 0; i < 90; i++) { const a = R(0, 6.28), r = R(5.5, 12.1), x = 0.2 + Math.cos(a) * r, z = 1.2 + Math.sin(a) * r; if (taken(x, z) || (x > -6.6 && x < 4.9 && z > -4 && z < 7.9 && !(x < -0.3 && z > 5))) continue; for (let q = -1; q < 2; q++) f.cyl(0, 0.022, R(0.1, 0.19), P(['#8ccb74', '#7dbb68', '#9bd584']), x + q * 0.035, G, z + (q % 2) * 0.02, { seg: 4, rz: -q * 0.28 }); }
+  for (let i = 0; i < 90; i++) { const a = R(0, 6.28), r = R(5.5, 12.4), x = 0.2 + Math.cos(a) * r, z = 1.2 + Math.sin(a) * r; if (taken(x, z) || (x > -6.6 && x < 4.9 && z > -4 && z < 7.9 && !(x < -0.3 && z > 5))) continue; for (let q = -1; q < 2; q++) f.cyl(0, 0.022, R(0.1, 0.19), P(['#8ccb74', '#7dbb68', '#9bd584']), x + q * 0.035, G, z + (q % 2) * 0.02, { seg: 4, rz: -q * 0.28 }); }
   scene.add(b.build(), f.build({ outline: false, cast: false }));
 
   // ---- 白天的蝴蝶、晚上的螢火蟲 ----
-  [['#ffd15c', -3.6, 4.7], ['#f7a8c6', 2.0, 8.0], ['#8fc6f0', 6.2, 1.5], ['#ffffff', -6.4, 5.4]].forEach(([c, x, z], i) => { const g = new THREE.Group(), wing = (sx) => { const w = new THREE.Group(), m = B().ball(0.05, c, sx * 0.045, 0, 0.012, { seg: 7, scale: [1, 0.12, 0.85] }).ball(0.036, c, sx * 0.035, 0, -0.04, { seg: 6, scale: [1, 0.12, 0.85] }).build({ outline: false, cast: false }); w.add(m); g.add(w); return w; }, l = wing(1), r = wing(-1); g.add(B().ball(0.012, '#4b342b', 0, 0, 0, { seg: 6, scale: [0.8, 0.8, 3.2] }).build({ outline: false, cast: false })); scene.add(g); reg.free.push(g); const go = (t, min) => { g.visible = min > 350 && min < 1085; if (!g.visible) return; const a = t * 0.42 + i * 2, k = Math.sin(t * 13 + i) * 0.95; l.rotation.z = k; r.rotation.z = -k; g.position.set(x + Math.cos(a) * 0.75 + Math.sin(a * 2.3) * 0.25, 0.42 + Math.sin(t * 1.3 + i) * 0.14, z + Math.sin(a) * 0.45); g.rotation.y = -a; }; go(0, 720); reg.garden.push(go); });
-  { const g = new THREE.Group(), n = 16; for (let i = 0; i < n; i++) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 5), new THREE.MeshBasicMaterial({ color: '#e8ff8a', transparent: true, depthWrite: false }))); scene.add(g); reg.free.push(g); reg.garden.push((t, min) => { g.visible = min > 1150 || min < 280; if (g.visible) g.children.forEach((m, i) => { const a = i * 2.4 + t * 0.12; m.position.set(POND[0] - 0.4 + Math.cos(a) * (1.3 + (i % 5) * 0.45), 0.12 + (i % 4) * 0.16 + Math.sin(t * 0.7 + i) * 0.12, POND[1] + Math.sin(a) * (0.9 + (i % 5) * 0.3)); m.material.opacity = 0.15 + 0.85 * Math.max(0, Math.sin(t * 1.5 + i * 1.7)); }); }); }
+  [['#ffd15c', -3.6, 4.7], ['#f7a8c6', 2.0, 8.0], ['#8fc6f0', 6.2, 1.5], ['#ffffff', -6.4, 5.4]].forEach(([c, x, z], i) => { const g = new THREE.Group(), wing = (sx) => { const w = new THREE.Group(), m = B().ball(0.05, c, sx * 0.045, 0, 0.012, { seg: 7, scale: [1, 0.12, 0.85] }).ball(0.036, c, sx * 0.035, 0, -0.04, { seg: 6, scale: [1, 0.12, 0.85] }).build({ outline: false, cast: false }); w.add(m); g.add(w); return w; }, l = wing(1), r = wing(-1); g.add(B().ball(0.012, '#4b342b', 0, 0, 0, { seg: 6, scale: [0.8, 0.8, 3.2] }).build({ outline: false, cast: false })); scene.add(g); reg.free.push(g); const go = (t, min) => { g.visible = min > 350 && min < 1085 && !reg.sky?.wet; if (!g.visible) return; const a = t * 0.42 + i * 2, k = Math.sin(t * 13 + i) * 0.95; l.rotation.z = k; r.rotation.z = -k; g.position.set(x + Math.cos(a) * 0.75 + Math.sin(a * 2.3) * 0.25, 0.42 + Math.sin(t * 1.3 + i) * 0.14, z + Math.sin(a) * 0.45); g.rotation.y = -a; }; go(0, 720); reg.garden.push(go); });
+  { const g = new THREE.Group(), n = 16; for (let i = 0; i < n; i++) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 5), new THREE.MeshBasicMaterial({ color: '#e8ff8a', transparent: true, depthWrite: false }))); scene.add(g); reg.free.push(g); reg.garden.push((t, min) => { g.visible = (min > 1150 || min < 280) && !reg.sky?.wet; if (g.visible) g.children.forEach((m, i) => { const a = i * 2.4 + t * 0.12; m.position.set(POND[0] - 0.4 + Math.cos(a) * (1.3 + (i % 5) * 0.45), 0.12 + (i % 4) * 0.16 + Math.sin(t * 0.7 + i) * 0.12, POND[1] + Math.sin(a) * (0.9 + (i % 5) * 0.3)); m.material.opacity = 0.15 + 0.85 * Math.max(0, Math.sin(t * 1.5 + i * 1.7)); }); }); }
+}
+
+// ---- 假日運動的地方：羽球場、停單車的地方，還有院子門口走下小島的石階；外面的街道畫在 street.js ----
+function sports(scene, reg) {
+  const f = B(), b = B();
+  // 羽球場
+  const { x, z, L, W } = COURT, line = (w, d, px, pz) => f.box(w, 0.004, d, '#fffaf0', px, G + 0.022, pz, { r: 0 }); f.box(L + 0.9, 0.012, W + 0.8, '#7cc0a0', x, G, z, { r: 0 }).box(L, 0.006, W, '#4fa58a', x, G + 0.013, z, { r: 0 });
+  for (const q of [-1, 1]) { line(L, 0.04, x, z + (q * W) / 2); line(L, 0.04, x, z + q * (W / 2 - 0.24)); line(0.04, W, x + (q * L) / 2, z); line(0.04, W, x + q * 0.9, z); line(L / 2 - 0.9, 0.04, x + q * (0.9 + (L / 2 - 0.9) / 2), z); b.cyl(0.026, 0.03, 1.04, '#f6f3ea', x, G, z + q * (W / 2 + 0.12), { seg: 10 }).cyl(0.14, 0.17, 0.05, '#5a6a72', x, G, z + q * (W / 2 + 0.12), { seg: 14 }); }
+  const net = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.2, 0.46), new THREE.MeshBasicMaterial({ map: canvasTex(512, 84, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(75,52,43,.75)'; g.lineWidth = 2; for (let i = 0; i <= w; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); } for (let i = 0; i <= h; i += 12) { g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, 11); }), transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.rotation.y = PI / 2; net.position.set(x, G + COURT.net - 0.22, z); scene.add(net);
+  // 停單車的地方：有人騎走時就少一台
+  b.box(2.0, 0.05, 0.05, '#8d949c', -3.65, G + 0.02, 11.05, { ry: -0.15 }); reg.bikes = BIKES.map(([bx, bz, ry], i) => { const o = at(bicycle(['#e8833a', '#5b8fcb', '#e59ab0'][i], [0.86, 1, 0.94][i]), bx, G, bz, ry); o.rotation.z = 0.1; reg.free.push(o); scene.add(o); return o; });
+  // 院子門口的兩根木柱與往下的石階，盡頭在雲裡
+  for (const q of [-1, 1]) b.box(0.13, 1.25, 0.13, '#b9835a', GATE + q * 1.02, G, 17.75).box(0.18, 0.05, 0.18, '#8a5a3f', GATE + q * 1.02, G + 1.25, 17.75).ball(0.075, '#ffe9a8', GATE + q * 1.02, G + 1.37, 17.75, { seg: 10 });
+  for (let i = 0; i < 8; i++) b.box(1.7 - (i % 2) * 0.08, 0.2, 0.42, P(STONE), GATE, G - 0.24 - i * 0.27, 18.0 + i * 0.375, { r: 0.05, seg: 1 });
+  const puff = B(); for (let i = 0; i < 12; i++) puff.ball(R(0.5, 0.85), '#ffffff', GATE + (i % 4 - 1.5) * 0.85 + R(-0.2, 0.2), G - 2.5 - (i > 3) * 0.35 - R(0, 0.3), 20.4 + Math.floor(i / 4) * 0.6, { seg: 10, scale: [1, 0.75, 1] }); const mist = puff.build({ outline: false, cast: false, receive: false }); mist.material = reg.mist = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.94 }); reg.free.push(mist); scene.add(mist);
+  scene.add(f.build({ outline: false, cast: false }), b.build());
 }

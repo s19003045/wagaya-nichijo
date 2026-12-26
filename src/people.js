@@ -122,7 +122,7 @@ class Rig {
   setEyes(on) { if (this.eyes === on && this.init) return; this.init = true; this.eyes = on; this.open.visible = on; this.shut.visible = !on; }
   show(list) {
     const key = list.join(); if (key === this.shown) return; this.shown = key; Object.values(this.props).forEach((p) => (p.visible = false));
-    for (const n of list) { if (!this.props[n]) { const o = PROPS[n](this); this.props[n] = o; (BODY.has(n) ? this.torso : this.stage).add(o); } this.props[n].visible = true; }
+    for (const n of list) { if (!this.props[n]) { const o = PROPS[n](this); this.props[n] = o; (n === 'goggles' ? this.head : BODY.has(n) ? this.torso : this.stage).add(o); } this.props[n].visible = true; }
   }
   prop(n) { const p = this.props[n]; return p?.visible ? p : NONE; }
 }
@@ -284,7 +284,7 @@ export function makePerson(id, h) {
     // pose：姿勢名稱；ctx：高度與步伐；k：平滑係數（1 為立即到位）
     update(pose, t, ctx, k) {
       r.dress(!!ctx.work);
-      const list = ctx.props ? [...ctx.props] : pose === 'walk' ? [ctx.pack && 'pack', ctx.carry].filter(Boolean) : pose === 'draw' ? [] : (act?.props ?? []).flatMap((p) => [p, ...(WITH[p] ?? [])]);
+      const list = ctx.props ? [...ctx.props] : pose === 'walk' ? [ctx.pack && 'pack', ctx.carry, ctx.brella && (ctx.brella === 'open' ? 'brella' : 'brellaShut')].filter(Boolean) : pose === 'draw' ? [] : (act?.props ?? []).flatMap((p) => [p, ...(WITH[p] ?? [])]);
       if (id === 'dad' && list[0] === 'bread') list.push('coffee'); if (ctx.snore) list.push('snore');
       r.show(list); POSES[pose](r, t + r.phase, ctx); if (ctx.talk) r.chat(ctx.talk, t + r.phase, pose); r.settle(k); r.lace(...(ctx.shod ?? [])); r.speak(ctx.talk?.say || ctx.call, t, ctx.call ?? ctx.talk?.icon); r.setEyes(!ctx.shut && pose !== 'pray' && (t + r.phase * 3) % 4.3 > 0.13); r.blob.visible = ctx.floor;
     },

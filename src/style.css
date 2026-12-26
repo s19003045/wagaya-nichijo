@@ -48,6 +48,12 @@ header { position: fixed; top: max(18px, env(safe-area-inset-top)); left: var(--
 #sound svg { fill: none; stroke: var(--ink); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 #sound :is(circle, .solid) { fill: var(--ink); }
 #sound[data-sound=all] { background: var(--sun); }
+#sky { width: 44px; display: grid; place-items: center; }
+#sky svg { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#sky .solid { fill: var(--ink); }
+#sky[data-pick]:not([data-pick=auto]) { background: var(--sun); }
+#sky:not([data-sky=sun]) .sun, #sky:not([data-sky=cloud], [data-sky=rain]) .cloud, #sky:not([data-sky=rain]) .rain, #sky:not([data-sky=typhoon]) .typhoon { display: none; }
+#sky[data-sky=rain] .cloud { transform: translateY(-1.6px); }
 #sound[data-sound=all] .horn, #sound:not([data-sound=all]) .tune, #sound[data-sound=fx] .mute, #sound[data-sound=off] .wave { display: none; }
 #clock { flex: none; width: 122px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 #slider { flex: 1; min-width: 80px; height: 44px; margin: 0 8px; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
@@ -78,6 +84,7 @@ header { position: fixed; top: max(18px, env(safe-area-inset-top)); left: var(--
 .row.today > b { color: #b8332f; }
 .row em { font-style: normal; font-size: 12px; font-weight: 700; text-align: center; margin-right: 10px; opacity: .8; }
 .eve { display: flex; gap: 3px; height: 35px; margin-right: 10px; padding: 0; border-radius: 8px; background: #b9c3ea66; overflow: hidden; }
+.eve span { margin: auto; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .eve button { flex: 1; min-height: 0; padding: 0 2px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--k); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .eve button:hover { filter: brightness(1.07); box-shadow: inset 0 0 0 2px var(--ink); }
 .axis { position: relative; height: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -112,8 +119,11 @@ body[data-mode=plan] #labels .p em { display: none; }
 #stick i { position: absolute; inset: 30px; border-radius: 50%; background: var(--red); border: var(--line); }
 #fade { position: fixed; inset: 0; background: var(--paper); opacity: 0; pointer-events: none; transition: opacity .22s; }
 #fade.on { opacity: 1; }
-body:not([data-mode=walk]) :is(#map, #stick) { display: none; }
-@media (hover: hover) and (pointer: fine) { #stick { display: none; } }
+#moves { position: fixed; left: 20px; bottom: 232px; display: flex; flex-direction: column; gap: 12px; }
+#moves button { width: 60px; height: 60px; font-size: 19px; background: var(--paper); border: var(--line); border-radius: 50%; box-shadow: 0 3px 0 var(--ink); touch-action: manipulation; }
+#moves button:active, #moves [aria-pressed=true] { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); background: var(--sun); }
+body:not([data-mode=walk]) :is(#map, #stick, #moves) { display: none; }
+@media (hover: hover) and (pointer: fine) { #stick, #moves { display: none; } }
 @media (max-width: 1180px) and (min-width: 761px) { #hint { top: 86px; } }
 @media (max-width: 760px) {
   :root { --gap: 10px; }
@@ -126,13 +136,15 @@ body:not([data-mode=walk]) :is(#map, #stick) { display: none; }
   #map { top: 136px; width: 104px; height: 104px; }
   #hint { top: 132px; font-size: 14px; }
   body[data-mode=walk] #hint { top: 250px; }
-  .time { flex-wrap: wrap; row-gap: 0; justify-content: space-between; }
+  .time { flex-wrap: wrap; gap: 0 4px; justify-content: space-between; }
   #clock { width: auto; font-size: 18px; }
   #slider { flex: 1 0 100%; order: 1; margin: 0 4px; }
   #days { order: 2; }
   #days button { width: 34px; }
   #plan-btn { order: 3; padding: 0 12px; }
-  #rate { width: 50px; }
+  #rate { width: 44px; padding: 0; }
+  #sound, #sky { width: 38px; }
+  #now { padding: 0 6px; }
   #sheet { padding: 6px 10px 10px; }
   #sheet .top { flex-wrap: wrap; gap: 0 8px; }
   #sheet h2 { flex: 1; font-size: 17px; }

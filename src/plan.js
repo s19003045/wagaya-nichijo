@@ -50,4 +50,5 @@ export const ROOMS = [
   { id: 'bath', name: '浴室', rects: [[X.W, Z.KITS, X.BATH, Z.S]], at: [-5.0, 2.5], eye: [-4.4, 2.2, -5.5, 2.95], floor: 'tile', color: '#bfe3ea' },
   { id: 'vestibule', name: '', rects: [[X.BATH, Z.KITS, X.NOOK, Z.S]], at: [-3.7, 2.4], floor: 'wood', color: '#eec48f' },
   { id: 'balcony', name: '後陽台', rects: [[X.W, Z.BALC, X.KIT, Z.KITN]], at: [-4.5, -2.55], eye: [-3.6, -2.35, -5.6, -2.7], floor: 'tile', color: '#cfe8c9', open: true },
+  { id: 'yard', name: '庭園', rects: [[-17.5, -16.5, 17.9, 18.9]], at: [-1.6, 9.2], eye: [-1.0, 5.6, -1.6, 9.5], color: '#cfe3a0', outdoor: true },
 ];

@@ -11,6 +11,9 @@ import { makePlanner } from './planner.js';
 import { DAYS, FAMILY, actAt, blocksOf, toText } from './schedule.js';
 import { ACTS } from './activities.js';
 import { makeAudio } from './audio.js';
+import { SKY } from './weather.js';
+import { thisWeek } from './forecast.js';
+import { THINGS, EDGE, CORE, STREET, COURT, TREES, BRIDGE, POND, gap, ground, inPond, indoors, brink, coast, shore, onBridge } from './grounds.js';
 
 const $ = (q) => document.querySelector(q), $$ = (q) => document.querySelectorAll(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,6 +41,7 @@ const portrait = () => innerWidth / innerHeight < 0.8;
 const fit = () => { const a = innerWidth / innerHeight; return a < 1.35 ? 1.35 / a : 1; };
 function pose(m, r) {
   const k = fit();
+  if (r?.outdoor) return m === 'plan' ? { p: [CORE[0], Math.min(108, 58 * k), CORE[1] + 0.01], t: [CORE[0], 0, CORE[1]], fov: 36 } : { p: [CORE[0] + 9 * k ** 0.5, 23 * k ** 0.6, CORE[1] + 35 * k ** 0.6], t: [CORE[0] - 0.4, 0, CORE[1] + 3.4], fov: 36 };
   if (m === 'plan') return r ? { p: [r.at[0], 19 * Math.sqrt(k), r.at[1] + 0.31], t: [r.at[0], 0, r.at[1] + 0.3], fov: 20 } : { p: [HOME.x - 0.55 / k, 44 * k, HOME.z + 1.01], t: [HOME.x - 0.55 / k, 0, HOME.z + 1.0], fov: 20 };
   return r ? { p: [r.at[0] + 1.5, 5.6 * Math.sqrt(k), r.at[1] + 4.4 * Math.sqrt(k)], t: [r.at[0], 0.3, r.at[1] + 0.35], fov: 36 } : { p: [HOME.x + 4.6 * k, 16.4 * k, HOME.z + 1.2 + 13.8 * k], t: [HOME.x - 0.2 / k, 0, HOME.z + 1.3], fov: 36 };
 }
@@ -48,16 +52,17 @@ function setMode(m, r = null, instant = false, spot = null) {
   const was = mode; mode = m; document.body.dataset.mode = m; room = r; setFollow(null);
   $$('.modes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === m));
   $$('#rooms button').forEach((b) => b.setAttribute('aria-current', !!r && b.dataset.room === r.id));
-  if (m === 'walk') { closeSheet(); cutFade(() => { orbit.enabled = false; tween = null; wallH = wallTo = H + 0.01; spot ? aim(...spot) : stand(r ?? ROOMS[0]); }, instant); if (!spot) say(matchMedia('(pointer: fine)').matches ? '拖曳轉頭，WASD 或方向鍵走動，點門和窗簾可以開關' : '拖曳轉頭，搖桿走動，門和窗簾可以點'); return; }
+  if (m === 'walk') { closeSheet(); cutFade(() => { orbit.enabled = false; tween = null; wallH = wallTo = H + 0.01; spot ? aim(...spot) : stand(r ?? ROOMS[0]); }, instant); if (!spot) say(matchMedia('(pointer: fine)').matches ? '拖曳轉頭，WASD 走動，空白鍵跳，C 蹲下，走出大門就是庭園' : '拖曳轉頭，搖桿走動，走出大門就是庭園'); return; }
   const go = () => { orbit.enabled = true; orbit.enableRotate = m === 'model'; orbit.maxDistance = m === 'plan' ? 110 : 48; orbit.screenSpacePanning = m === 'plan'; wallTo = CUT; };
   if (was === 'walk') { $('#hint').classList.remove('on'); cutFade(() => { go(); wallH = CUT; const q = pose(m, r); camera.position.set(...q.p); orbit.target.set(...q.t); camera.fov = q.fov; camera.updateProjectionMatrix(); orbit.update(); }, instant); }
   else { go(); fly(pose(m, r)); }
 }
 function cutFade(fn, instant) { if (instant || calm) { fn(); dirty = true; return; } $('#fade').classList.add('on'); setTimeout(() => { fn(); dirty = true; setTimeout(() => $('#fade').classList.remove('on'), 60); }, 230); }
-function aim(x, z, lx, lz, p = -0.14) { eye.set(x, 1.48, z); yaw = Math.atan2(-(lx - x), -(lz - z)); pitch = p; camera.fov = portrait() ? 82 : 66; camera.updateProjectionMatrix(); }
+function aim(x, z, lx, lz, p = -0.14, low = false) { me.y = me.show = ground(x, z); me.vy = 0; me.air = false; squat(low); me.low = low ? 1 : 0; eye.set(x, me.y + TALL - me.low * DOWN, z); yaw = Math.atan2(-(lx - x), -(lz - z)); pitch = p; camera.fov = portrait() ? 82 : 66; camera.updateProjectionMatrix(); }
 function stand(r) { aim(...r.eye); }
 let hintT; function say(t) { const h = $('#hint'); h.textContent = t; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4600); }
 
+const gone = (w) => w.away && !w.back; // 真的不在家；走在庭園裡、正要進門的人看得到，不算
 // 正在一起說話或玩桌遊的人：去找其中一個時，鏡頭要看得到大家的臉
 const company = (w) => (['heart', 'game'].includes(w.def?.pose) ? life.people.filter((q) => !q.away && q.def.value === w.def.value) : []);
 const middle = (ws) => [0, 1].map((i) => ws.reduce((s, w) => s + w.spot[i], 0) / ws.length);
@@ -68,7 +73,7 @@ function groupPose(ws) { const n = ws.length, [x, z] = middle(ws), a = Math.atan
 // 去找某個人：模型與平面圖會跟著他，走進去時站到他旁邊
 function visit(w, toggle) {
   if (toggle && follow === w) { setMode(mode); return; }
-  if (w.away) { say(`${w.name}${life.outText(w)}，${toText(blocksOf(w.id, clock.day).find((b) => b.from > clock.min)?.from ?? 0)} 回到家`); return; }
+  if (gone(w)) { say(`${w.name}${life.outText(w)}，${toText(blocksOf(w.id, clock.day).find((b) => b.from > clock.min && ACTS[b.act].kind !== 'out')?.from ?? 0)} 回到家`); return; }
   if (mode === 'walk') { const ws = company(w), [cx, cz] = ws.length > 1 ? middle(ws) : [], near = ws.length > 1 && groupSpot(ws, cx, cz); if (near) { cutFade(() => aim(near[0], near[1], cx, cz, ws.length > 2 ? -0.3 : -0.24)); return; } const [x, z] = viewSpot(w); cutFade(() => aim(x, z, w.x, w.z, -0.2)); return; }
   room = null; $$('#rooms button').forEach((b) => b.setAttribute('aria-current', false)); setFollow(w); fly(personPose(w));
 }
@@ -80,7 +85,7 @@ const named = ROOMS.filter((r) => r.name), roomAt = (x, z) => life.roomOf({ x, z
 for (const r of named) {
   const b = document.createElement('button'); b.textContent = r.name; b.dataset.room = r.id; b.style.setProperty('--c', r.color);
   b.onclick = () => setMode(mode, room === r && mode !== 'walk' ? null : r); $('#rooms').append(b);
-  r.tag = document.createElement('span'); r.tag.textContent = r.name; const [x0, z0, x1, z1] = r.rects.at(-1); const s = document.createElement('small'); s.textContent = `約 ${(x1 - x0).toFixed(1)} × ${(z1 - z0).toFixed(1)} m`; r.tag.append(s); $('#labels').append(r.tag);
+  r.tag = document.createElement('span'); r.tag.textContent = r.name; const [x0, z0, x1, z1] = r.rects.at(-1); const s = document.createElement('small'); s.textContent = r.outdoor ? `街道一圈約 ${Math.round(STREET.long / 5) * 5} m` : `約 ${(x1 - x0).toFixed(1)} × ${(z1 - z0).toFixed(1)} m`; r.tag.append(s); $('#labels').append(r.tag);
 }
 $$('.modes button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode, b.dataset.mode === 'walk' ? room : null)));
 for (const w of life.people) {
@@ -98,7 +103,7 @@ for (const p of reg.pets) { p.tag = document.createElement('span'); p.tag.classN
 
 // ---- 時間 ----
 const RATES = [[1, '1 倍'], [4, '4 倍'], [15, '15 倍']]; let ri = 0;
-const planner = makePlanner($('#sheet'), clock, (id, day, min) => { jump(day, min); const w = life.by[id]; if (mode === 'walk') setMode('model'); setTimeout(() => (w.away ? say(`${w.name}${life.outText(w)}`) : visit(w)), mode === 'walk' ? 320 : 30); });
+const planner = makePlanner($('#sheet'), clock, (id, day, min) => { jump(day, min); const w = life.by[id]; if (mode === 'walk') setMode('model'); setTimeout(() => (gone(w) ? say(`${w.name}${life.outText(w)}`) : visit(w)), mode === 'walk' ? 320 : 30); });
 function jump(day, min) { life.seek(day, min); snapLight = true; dirty = true; hud(true); }
 function setPlay(on) { clock.playing = on; $('#play').classList.toggle('on', on); $('#play').setAttribute('aria-label', on ? '暫停' : '播放'); }
 function setRate(i) { ri = i % RATES.length; clock.rate = RATES[ri][0]; $('#rate').textContent = RATES[ri][1]; }
@@ -110,8 +115,12 @@ $('#plan-btn').onclick = () => { if (planner.isOpen) return closeSheet(); if (mo
 const SOUND = { all: '音樂和音效', fx: '只有音效', off: '靜音' };
 const audio = makeAudio({ life, reg }, (s) => { const b = $('#sound'); b.dataset.sound = s; b.setAttribute('aria-label', `聲音：${SOUND[s]}`); b.title = `聲音：${SOUND[s]}（按 M 切換）`; });
 async function nextSound() { await audio.next(); say(`聲音：${SOUND[audio.state]}`); } $('#sound').onclick = nextSound; addEventListener('click', (e) => { if (e.target.closest?.('button')) audio.tap(); });
+life.beat = () => audio.beat;
+// 天氣按鈕輪流切換：自然變化 → 晴天 → 陰天 → 下雨 → 颱風假
+$('#sky').onclick = () => { if (life.nextSky()) { snapLight = true; dirty = true; hud(true); } say(`天氣：${SKY[life.sky.forced]}`); };
+function skyIcon() { const b = $('#sky'), { forced, kind } = life.sky, key = `${forced}-${kind}`; if (b.dataset.key === key) return; Object.assign(b.dataset, { key, pick: forced, sky: kind }); const t = `天氣：${SKY[forced]}${forced === 'auto' ? `（現在${SKY[kind]}）` : ''}`; b.title = t; b.setAttribute('aria-label', t); }
 const today = () => { const d = new Date(); return [(d.getDay() + 6) % 7, d.getHours() * 60 + d.getMinutes()]; };
-$('#now').onclick = () => jump(...today());
+$('#now').onclick = () => { clock.week = thisWeek(); jump(...today()); };
 let hudMin = -1;
 function hud(force) {
   const m = Math.floor(clock.min); if (m === hudMin && !force) return; hudMin = m;
@@ -120,26 +129,41 @@ function hud(force) {
 }
 const note = ({ b, s }, name, t) => { if (s.textContent !== t) { s.textContent = t; b.setAttribute('aria-label', `${name}：${t}`); } };
 let petTurn = 0; // 卡片上輪流顯示四隻倉鼠在做什麼
-function cards() { const pet = reg.pets[Math.floor((petTurn += 1 / 60) / 4) % reg.pets.length]; note(petCard, '倉鼠', `${pet.name}：${pet.text}`); note(botCard, '掃地機器人', `${life.robot.text}・${roomName[life.robot.room]}`); for (const p of reg.pets) if (p.word.textContent !== p.text) p.word.textContent = p.text; for (const w of life.people) { const going = w.walking && w.def.kind === 'out', where = w.away || going ? '' : roomName[w.act === '盥洗' ? 'bath' : roomAt(w.spot[0], w.spot[1])], text = w.away ? life.outText(w) : going ? (/^[去上外倒]/.test(w.act) ? w.act  : `出門${w.act}`) : life.textOf(w), full = where && !text.includes('（') ? `${text}・${where}` : text; if (w.note.textContent !== full) { w.note.textContent = full; w.word.textContent = text; w.tw = w.tag.offsetWidth; w.card.setAttribute('aria-label', `${w.name}：${full}`); w.card.classList.toggle('away', w.away); } } }
+function cards() { const pet = reg.pets[Math.floor((petTurn += 1 / 60) / 4) % reg.pets.length]; note(petCard, '倉鼠', `${pet.name}：${pet.text}`); note(botCard, '掃地機器人', `${life.robot.text}・${roomName[life.robot.room]}`); for (const p of reg.pets) if (p.word.textContent !== p.text) p.word.textContent = p.text; for (const w of life.people) { const going = w.walking && w.def.kind === 'out', where = w.away || going ? '' : roomName[w.act === '盥洗' ? 'bath' : roomAt(w.spot[0], w.spot[1])], text = gone(w) ? life.outText(w) : going ? (/^[去上外倒]/.test(w.act) ? w.act  : `出門${w.act}`) : life.textOf(w), full = where && !text.includes('（') ? `${text}・${where}` : text; if (w.note.textContent !== full) { w.note.textContent = full; w.word.textContent = text; w.tw = w.tag.offsetWidth; w.card.setAttribute('aria-label', `${w.name}：${full}`); w.card.classList.toggle('away', gone(w)); } } }
 
 // ---- 走動 ----
 const keys = new Set(), KEY = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', KeyQ: 'tl', KeyE: 'tr' };
-addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextSound(); if (e.code === 'Escape') planner.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
-addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
+addEventListener('keydown', (e) => { if (e.target === $('#slider') && e.code.startsWith('Arrow')) return; if (mode === 'walk' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jumpUp(); return; } if (e.code === 'KeyC' && !e.repeat) squat(!me.squat); } if (mode === 'walk' && KEY[e.code] && !e.ctrlKey && !e.metaKey) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextSound(); if (e.code === 'Escape') planner.isOpen ? closeSheet() : mode === 'walk' && setMode('model'); if (e.code === 'Space' && !['BUTTON', 'INPUT'].includes(e.target.tagName)) setPlay(!clock.playing); });
+addEventListener('keyup', (e) => { keys.delete(KEY[e.code]); if (mode === 'walk' && e.code === 'Space') e.preventDefault(); }); addEventListener('blur', () => keys.clear());
 const stick = { x: 0, y: 0, id: null };
 $('#stick').addEventListener('pointerdown', (e) => { stick.id = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); moveStick(e); });
 $('#stick').addEventListener('pointermove', (e) => e.pointerId === stick.id && moveStick(e));
 for (const ev of ['pointerup', 'pointercancel']) $('#stick').addEventListener(ev, () => { stick.x = stick.y = 0; stick.id = null; $('#stick i').style.transform = ''; });
 function moveStick(e) { const b = $('#stick').getBoundingClientRect(); let x = (e.clientX - b.x - b.width / 2) / 40, y = (e.clientY - b.y - b.height / 2) / 40; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; $('#stick i').style.transform = `translate(${x * 34}px,${y * 34}px)`; }
-const R = 0.15;
-function hit(x, z) { for (const s of reg.solids) { const dx = x - Math.max(s.x0, Math.min(x, s.x1)), dz = z - Math.max(s.z0, Math.min(z, s.z1)); if (dx * dx + dz * dz < R * R) return true; } return x < X.W || x > X.E || z < Z.N || z > Z.PIANO; }
+// 屋裡的家具和庭園裡的東西都有高度：比腳高出一步以上的會擋路，其他的可以踩上去、跳上去
+const R = 0.15, STEP = 0.3, TALL = 1.48, DOWN = 0.84, blocks = [...reg.solids, ...THINGS], topOf = (s) => s.top ?? 9;
+const me = { y: 0, show: 0, vy: 0, low: 0, squat: false, air: false, land: 0, splash: 0, dip: 0 }; // 腳的高度、畫面上的高度、往上的速度、蹲了多少
+function hit(x, z, y = ground(x, z)) { if (brink(x, z) < EDGE.stop || ground(x, z) > y + STEP) return true; for (const s of blocks) if (topOf(s) > y + STEP && gap(s, x, z) < R) return true; return false; }
+function floorAt(x, z, y) { let top = ground(x, z), soft = false; for (const s of blocks) { const h = topOf(s); if (h <= y + STEP && h > top && gap(s, x, z) < 0.07) { top = h; soft = !!s.soft; } } return [top, soft]; }
+const roofAt = (x, z) => (!indoors(x, z) || (x < X.KIT && z < Z.KITN) ? 99 : ['bar', 'kitchen', 'bath'].includes(roomAt(x, z)) ? 2.42 : H);
+function squat(on) { me.squat = on; $('#duck').setAttribute('aria-pressed', on); }
+function jumpUp() { if (me.squat) return squat(false); if (!me.air) { me.vy = 4.1; me.air = true; } }
+$('#jump').onpointerdown = (e) => { e.preventDefault(); jumpUp(); }; $('#jump').onclick = (e) => { if (!e.detail) jumpUp(); }; $('#duck').onclick = () => squat(!me.squat);
 let bob = 0;
 function walk(dt) {
   if (keys.has('tl')) yaw += dt * 1.9; if (keys.has('tr')) yaw -= dt * 1.9;
   let f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) - stick.y, s = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-  const q = 1.9 * dt, dx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * q, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * q, stuck = hit(eye.x, eye.z);
-  if (stuck || !hit(eye.x + dx, eye.z)) eye.x += dx; if (stuck || !hit(eye.x, eye.z + dz)) eye.z += dz;
-  bob += l * dt * 9; camera.position.set(eye.x, eye.y + (calm ? 0 : Math.sin(bob) * 0.012), eye.z); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  const yard = !indoors(eye.x, eye.z), q = (yard ? 2.9 : 1.9) * (1 - me.low * 0.5) * dt, dx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * q, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * q, stuck = hit(eye.x, eye.z, me.y) && hit(eye.x + dx, eye.z + dz, me.y), can = (x, z) => brink(x, z) > EDGE.stop && (stuck || !hit(x, z, me.y));
+  if (can(eye.x + dx, eye.z)) eye.x += dx; if (can(eye.x, eye.z + dz)) eye.z += dz;
+  // 上下：跳起來、落地、踩上或走下台階；落在床上會彈一下
+  const [top, soft] = floorAt(eye.x, eye.z, me.y);
+  if (me.air || me.y > top + STEP) {
+    me.air = true; me.vy -= 10.5 * dt; me.y += me.vy * dt; const lid = roofAt(eye.x, eye.z) - TALL - 0.1; if (me.y > lid && me.vy > 0) { me.y = Math.max(top, lid); me.vy = 0; }
+    if (me.y <= top && me.vy <= 0) { const v = -me.vy; me.y = top; if (soft && v > 1.6) me.vy = v * 0.5; else { me.vy = 0; me.air = false; } me.dip = Math.min(0.13, v * 0.03); me.land++; me.soft = soft; }
+  } else me.y = top;
+  if (l > 0.1 && !me.air && inPond(eye.x, eye.z) && !onBridge(eye.x, eye.z)) me.splash += dt * l;
+  me.low += ((me.squat ? 1 : 0) - me.low) * Math.min(1, dt * 11); me.dip += (0 - me.dip) * Math.min(1, dt * 9); me.show = me.air ? me.y : me.show + (me.y - me.show) * Math.min(1, dt * 14);
+  eye.y = me.show + TALL - me.low * DOWN - me.dip; bob += (me.air ? 0 : l) * dt * (yard ? 11 : 9) * (1 - me.low * 0.35); camera.position.set(eye.x, eye.y + (calm ? 0 : Math.sin(bob) * 0.012), eye.z); camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 
 // ---- 點擊與轉頭 ----
@@ -165,13 +189,15 @@ function melody() { ac ??= new AudioContext(); ac.resume(); const t0 = ac.curren
 
 // ---- 小地圖 ----
 const mc = $('#map').getContext('2d'), base = document.createElement('canvas'); base.width = base.height = 300;
-const K = 26, mx = (x) => 150 + (x + 0.85) * K, mz = (z) => 150 + (z - HOME.z) * K;
-{ const g = base.getContext('2d'); for (const r of ROOMS) for (const [a, b, c, d] of r.rects) { g.fillStyle = r.color; g.fillRect(mx(a), mz(b), (c - a) * K, (d - b) * K); }
-  g.strokeStyle = '#4b342b'; g.lineWidth = 5; g.lineCap = 'round';
+// 在屋裡時看房子，走到庭園就換成整座小島
+let K = 26, ox = -0.85, oz = HOME.z; const mx = (x) => 150 + (x - ox) * K, mz = (z) => 150 + (z - oz) * K, wide = document.createElement('canvas'); wide.width = wide.height = 300; const scaleMap = (out) => { [K, ox, oz] = out ? [8.6, ...CORE] : [26, -0.85, HOME.z]; };
+for (const [out, sheet] of [[true, wide], [false, base]]) { scaleMap(out); const g = sheet.getContext('2d'); if (out) { const disc = (x, z, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(mx(x), mz(z), r * K, 0, 7); g.fill(); }; g.fillStyle = '#b9dc98'; g.beginPath(); for (let i = 0; i < 120; i++) { const a = (i / 120) * Math.PI * 2, r = coast(a) - 0.4; g.lineTo(mx(CORE[0] + Math.sin(a) * r), mz(CORE[1] + Math.cos(a) * r)); } g.fill(); for (const [w, c, s] of [[STREET.half * 2 + STREET.walk, '#e3c79c', STREET.walk / 2], [STREET.half * 2, '#9b9ca6', 0]]) { g.strokeStyle = c; g.lineWidth = w * K; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 160; i++) { const [x, z] = STREET.at((i / 160) * STREET.long, s); g.lineTo(mx(x), mz(z)); } g.closePath(); g.stroke(); } for (const [x, z, k] of TREES) disc(x, z, k * 0.9, '#7fb873'); g.fillStyle = '#7accd2'; g.beginPath(); for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, r = shore(-a); g.lineTo(mx(POND[0] + Math.cos(a) * r), mz(POND[1] + Math.sin(a) * r)); } g.fill(); g.fillStyle = '#dc4a3c'; g.fillRect(mx(BRIDGE.x - 0.3), mz(BRIDGE.z - 1.5), 0.6 * K, 3 * K); g.fillStyle = '#4fa58a'; g.fillRect(mx(COURT.x - COURT.L / 2), mz(COURT.z - COURT.W / 2), COURT.L * K, COURT.W * K); }
+  for (const r of ROOMS) if (!r.outdoor) for (const [a, b, c, d] of r.rects) { g.fillStyle = r.color; g.fillRect(mx(a), mz(b), (c - a) * K, (d - b) * K); }
+  g.strokeStyle = '#4b342b'; g.lineWidth = out ? 3 : 5; g.lineCap = 'round';
   for (const w of WALLS) { let c = w.from; const ln = (a, b) => { if (b - a < 0.05) return; g.beginPath(); w.axis === 'x' ? (g.moveTo(mx(a), mz(w.at)), g.lineTo(mx(b), mz(w.at))) : (g.moveTo(mx(w.at), mz(a)), g.lineTo(mx(w.at), mz(b))); g.stroke(); }; for (const o of [...w.open].sort((p, q) => p.from - q.from)) if (o.kind === 'door') { ln(c, o.from); c = o.to; } ln(c, w.to); } }
 function drawMap() {
-  mc.clearRect(0, 0, 300, 300); mc.drawImage(base, 0, 0); mc.strokeStyle = '#4b342b'; mc.lineWidth = 4; mc.lineJoin = 'round';
-  for (const w of life.people) if (!w.away) { mc.fillStyle = w.color; mc.beginPath(); mc.arc(mx(w.x), mz(w.z), 9, 0, 7); mc.fill(); mc.stroke(); }
+  const out = !indoors(eye.x, eye.z); scaleMap(out); mc.clearRect(0, 0, 300, 300); mc.drawImage(out ? wide : base, 0, 0); mc.strokeStyle = '#4b342b'; mc.lineWidth = 4; mc.lineJoin = 'round';
+  for (const w of life.people) if (!gone(w)) { mc.fillStyle = w.color; mc.beginPath(); mc.arc(mx(w.x), mz(w.z), 9, 0, 7); mc.fill(); mc.stroke(); }
   mc.save(); mc.translate(mx(eye.x), mz(eye.z)); mc.rotate(-yaw); mc.fillStyle = '#d9544d'; mc.beginPath(); mc.moveTo(0, -17); mc.lineTo(11, 11); mc.lineTo(0, 5); mc.lineTo(-11, 11); mc.closePath(); mc.fill(); mc.stroke(); mc.restore();
 }
 
@@ -184,13 +210,13 @@ const put = (tag, on, x, y) => { const o = on ? '1' : '0'; if (tag.style.opacity
 let shift = 0, last = performance.now(), slow = 0, frames = 0;
 function step(now) {
   const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; const t = now / 1000;
-  life.update(dt, t); hud(); cards();
+  life.update(dt, t); hud(); cards(); skyIcon();
   const lit = new Map(), light = (r, k) => lit.set(r, Math.max(k, lit.get(r) ?? 0)); for (const w of life.people) { const k = w.walking ? (clock.min < 320 ? 0.45 : 1) : w.def.dim ?? 1; if (w.away || !k) continue; const r = life.roomOf(w); light(r, k); if (r === 'bar') light('living', k); if (r === 'living') light('bar', k); } if (mode === 'walk') light(roomAt(eye.x, eye.z), 1);
   if (daylight(clock.min, lit, dt, snapLight)) dirty = true; const snapped = snapLight; snapLight = false;
   if (mode === 'walk') walk(dt);
   else {
     if (tween) { const k = Math.min((now - tween.t0) / tween.ms, 1), q = ease(Math.max(k, 0)); camera.position.lerpVectors(tween.a.p, tween.b.p, q); orbit.target.lerpVectors(tween.a.t, tween.b.t, q); camera.fov = tween.a.f + (tween.b.f - tween.a.f) * q; camera.updateProjectionMatrix(); if (k >= 1) tween = null; }
-    if (follow) { if (follow.away) { say(`${follow.name}${life.outText(follow)}`); setMode(mode); } else { d3.set(follow.x, 0, follow.z).sub(lastAt); lastAt.add(d3); if (tween) { tween.b.p.add(d3); tween.b.t.add(d3); } else { camera.position.add(d3); orbit.target.add(d3); } } }
+    if (follow) { if (gone(follow)) { say(`${follow.name}${life.outText(follow)}`); setMode(mode); } else { d3.set(follow.x, 0, follow.z).sub(lastAt); lastAt.add(d3); if (tween) { tween.b.p.add(d3); tween.b.t.add(d3); } else { camera.position.add(d3); orbit.target.add(d3); } } }
     orbit.update();
   }
   const lift = follow && planner.isOpen ? $('#sheet').offsetHeight / 2 : 0; if (Math.abs(shift - lift) > 0.5) { shift += (lift - shift) * Math.min(1, dt * 8); if (Math.abs(shift - lift) <= 0.5) shift = lift; shift ? camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight) : camera.clearViewOffset(); }
@@ -200,7 +226,7 @@ function step(now) {
   // 窗簾照作息開合；用手點過的，維持到作息裡下一次開合為止
   for (const id in reg.curtains) { const c = reg.curtains[id].userData, on = life.curtainOpen(id); if (c.byHand !== undefined && on !== c.auto) c.byHand = undefined; const to = (c.byHand ?? on) ? 1 : 0; if (c.k === to) continue; const d = to - c.k; c.k = snapped || calm ? to : c.k + Math.sign(d) * Math.min(Math.abs(d), (dt * (clock.playing ? Math.max(1, clock.rate ** 0.62) : 1)) / 1.3); c.slide(c.k * c.k * (3 - 2 * c.k)); dirty = true; }
   if (!calm) { for (const s of reg.spins) s.obj.rotation[s.axis] += s.speed * dt; reg.clouds.rotation.y = t * 0.006; for (const f of reg.garden) f(t, clock.min); for (const p of reg.pets) p.update(dt, t, clock.min); }
-  audio.update({ camera, mode, stand: eye, bob, jumped: snapped });
+  audio.update({ camera, mode, stand: eye, bob, jumped: snapped, me }); life.guest = mode === 'walk' ? eye : null;
   if (reg.moved) { reg.moved = false; dirty = true; }
   if (dirty) { renderer.shadowMap.needsUpdate = true; dirty = false; }
   renderer.render(scene, camera);
@@ -210,7 +236,7 @@ function step(now) {
   { const b = life.robot, on = b.cleaning && (mode !== 'walk' || (Math.hypot(b.x - eye.x, b.z - eye.z) < 4 && roomAt(b.x, b.z) === roomAt(eye.x, eye.z))) && v.set(b.x, mode === 'plan' ? 0 : 0.42, b.z).project(camera).z < 1; put(botTag, on, ((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight); }
   const rows = [];
   for (const w of life.people) {
-    let on = !w.away; if (on) { w.p.head.getWorldPosition(v); v.y += mode === 'plan' ? 0 : 0.5; if (mode === 'walk') on = v.distanceTo(camera.position) < 4.6 && roomAt(w.x, w.z) === roomAt(eye.x, eye.z); v.project(camera); on &&= v.z < 1; }
+    let on = !gone(w); if (on) { w.p.head.getWorldPosition(v); v.y += mode === 'plan' ? 0 : 0.5; if (mode === 'walk') on = v.distanceTo(camera.position) < 4.6 && roomAt(w.x, w.z) === roomAt(eye.x, eye.z); v.project(camera); on &&= v.z < 1; }
     on ? rows.push({ w, x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, h: (mode === 'plan' ? 28 : w.tw ?? 90) / 2 + 3 }) : put(w.tag, false);
   }
   rows.sort((a, b) => b.y - a.y).forEach((r, i) => { for (let n = 0; n < 5; n++) { const o = rows.slice(0, i).find((q) => Math.abs(q.x - r.x) < q.h + r.h && Math.abs(q.y - r.y) < 31); if (!o) break; r.y = o.y - 31.5; } put(r.w.tag, true, r.x, r.y); });
@@ -221,4 +247,4 @@ function step(now) {
 { let [d, m] = today(); const awake = () => FAMILY.some((f) => !['sleep', 'out'].includes(ACTS[actAt(f.id, d, m).act].kind)); for (let i = 0; i < 288 && !awake(); i++) { m += 5; if (m >= 1440) { m -= 1440; d = (d + 1) % 7; } } life.seek(d, m); }
 resize(); setRate(0); setPlay(true); setMode('model', null, true); reframe(); hud(true); if (audio.asleep) say('點一下畫面，就會有聲音');
 renderer.setAnimationLoop(step);
-window.home = { setMode, ROOMS, eye, hit, renderer, camera, reg, life, audio, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };
+window.home = { light: (min, snap) => daylight(min, new Map(named.map((r) => [r.id, 1])), 1, snap), me, squat, jumpUp, walk, keys, setMode, ROOMS, eye, hit, renderer, camera, reg, life, audio, jump, setPlay, setRate, visit, aim, ACTS, look: (y, p = 0) => { yaw = y; pitch = p; } };
