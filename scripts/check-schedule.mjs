@@ -35,17 +35,19 @@ if (!bad.length) for (const d of ALL) {
   for (const a of ['準備中餐', '準備晚餐']) for (const { id, name } of FAMILY) { const l = blocks(id, d), i = l.findIndex((b) => b.act === a), s = l[i + 1]; if (i < 0) continue; if (s.act !== '端菜上桌' || ACTS[l[i + 2].act].kind !== 'meal') { bad.push(`週${DAYS[d]} ${a}後${name}沒有端菜上桌再開飯`); continue; }
     for (const k of KIDS) if (ACTS[blocks(k, d).findLast((b) => b.from <= s.from).act].kind !== 'out') need(blocks(k, d).some((b) => b.act === '幫忙端菜' && b.from > s.from && b.to === s.to), `週${DAYS[d]} ${a}後在家的${NAME[k]}沒有幫忙端菜`); }
   for (const m of new Set(FAMILY.flatMap((f) => blocks(f.id, d).map((b) => b.from)))) need(FAMILY.filter((f) => blocks(f.id, d).some((b, i, l) => b.from === m && ACTS[b.act].kind === 'out' && ACTS[l[i - 1]?.act]?.kind !== 'out')).length <= SHOE_SEAT.length, `${at(d, m)}：同時要坐下來穿鞋的人太多`);
-  for (const { id, name } of FAMILY) { const seen = new Set(); for (let m = 0; m < 330; m++) seen.add(sideOf(id, d, m)); need(seen.size === 3, `週${DAYS[d]} ${name} 整晚沒有翻身`); }
+  for (const { id, name } of FAMILY) { const seen = new Set(); for (let m = 0; m < 330; m++) seen.add(sideOf(id, d, m)); need(seen.size === 3, `週${DAYS[d]} ${name} 整晚沒有翻身`); need(has(id, d, '洗澡'), `週${DAYS[d]} ${name} 沒有洗澡`); }
   for (const { id, name } of FAMILY) need(blocks(id, d).filter((b) => b.from > 1000 && b.from < 1300 && ACTS[b.act].kind === 'meal').length === 1, `週${DAYS[d]} ${name} 沒有剛好吃一次晚餐`);
 }
 for (const [n, a] of Object.entries(ACTS)) if (a.kind === 'out') need(a.legs?.()[0].pose === 'lace', `「${n}」出門前沒有坐下來穿鞋`);
 need(YARD.every(([a, b, c, e]) => a > X.MID && c < X.E && b > Z.N && e < Z.HALL), '倉鼠放風的範圍超出小孩們的臥室');
 for (const [id, list] of Object.entries({ dad: ['邊用電腦邊吃晚餐', '公司開會', '腳趾抽筋'], haru: ['靠在床頭滑手機', '躺在床上滑手機', '邊吹頭髮邊滑手機', '邊吃晚餐邊寫作業', '跟倉鼠玩'], natsu: ['邊吃晚餐邊寫作業', '跟倉鼠玩', '腳趾抽筋'], umi: ['睡在媽媽旁邊', '靠牆玩平板', '跟倉鼠玩'] })) for (const a of list) need(ALL.some((d) => has(id, d, a)), `${NAME[id]} 一週內沒有「${a}」`);
 if (!bad.length) for (const id of ['dad', 'mom']) SNORE[id].forEach((l, d) => l.forEach(([a, b]) => { for (let m = toMin(a); m < toMin(b); m++) need(blocks(id, d).findLast((q) => q.from <= m).act === '睡覺', `${at(d, m)} ${NAME[id]} 打呼時人沒有在睡覺`); }));
-// 爸媽睡前談心大約兩天一次；每個孩子每週剛好一次、和爸爸或媽媽其中一個人單獨聊天，而且房間裡真的只有兩個人；假日晚上全家玩桌遊
+// 爸媽睡前聊天大約兩天一次；每個孩子每週剛好一次、和爸爸或媽媽其中一個人單獨聊天，而且房間裡真的只有兩個人；假日晚上全家玩桌遊
 if (!bad.length) {
-const bedtime = ALL.filter((d) => ['dad', 'mom'].every((id) => find(id, d, '爸媽談心').some((b) => b.from >= 1230 && b.to - b.from >= 15))); need(bedtime.length >= 3 && bedtime.length <= 5 && ALL.every((d) => bedtime.includes(d) || bedtime.includes((d + 1) % 7)), `爸媽睡前談心應該大約兩天一次，現在是${bedtime.map((d) => `週${DAYS[d]}`).join('、')}`);
-for (const d of ALL) need(has('dad', d, '爸媽談心') === has('mom', d, '爸媽談心'), `週${DAYS[d]} 睡前談心只有一個人`);
+const TALK = ['在餐桌旁聊天', '躺在床上聊天'], late = (d, a) => ['dad', 'mom'].every((id) => find(id, d, a).some((b) => b.from >= 1230 && b.to - b.from >= 15)), bedtime = ALL.filter((d) => TALK.some((a) => late(d, a))); need(bedtime.length >= 3 && bedtime.length <= 5 && ALL.every((d) => bedtime.includes(d) || bedtime.includes((d + 1) % 7)), `爸媽睡前聊天應該大約兩天一次，現在是${bedtime.map((d) => `週${DAYS[d]}`).join('、')}`);
+// 多半在餐桌旁，偶爾才是躺在床上：兩個人都洗好澡了，聊完就睡
+{ const table = MOMENTS.filter((m) => has('dad', m.day, TALK[0]) && m.value === 'couple' && find('dad', m.day, TALK[0]).some((b) => b.from === m.from)).length, bed = ALL.filter((d) => late(d, TALK[1])); need(bed.length >= 1 && bed.length <= 2 && table >= bed.length + 2, `爸媽聊天應該多半在餐桌旁、偶爾在床上，現在是 ${table} 次和 ${bed.length} 次`);
+  for (const d of ALL) for (const id of ['dad', 'mom']) for (const b of find(id, d, TALK[1])) { const l = blocks(id, d); need(l.find((q) => q.from === b.to)?.act === '睡覺' && l.some((q) => q.act === '洗澡' && q.to <= b.from), `週${DAYS[d]} ${NAME[id]}躺在床上聊天的前後不對，應該洗過澡、聊完就睡`); } }
 // 每週一次在外面約會吃中餐、一次在庭園散步聊天，兩個人的時間要一樣
 for (const a of ['約會吃中餐', '庭園散步聊天']) { const days = (id) => ALL.flatMap((d) => find(id, d, a).map((b) => `${d}-${b.from}-${b.to}`)); need(days('dad').length === 1 && days('dad').join() === days('mom').join(), `爸媽「${a}」應該每週一次，而且兩個人同時`); }
 for (const m of MOMENTS) {
@@ -57,6 +59,13 @@ for (const m of MOMENTS) {
 }
 for (const k of KIDS) { const n = MOMENTS.filter((m) => m.value === 'child' && m.who.includes(k)).length; need(n === 1, `${NAME[k]}一週應該剛好和爸爸或媽媽單獨聊天一次，現在是 ${n} 次`); } for (const p of ['dad', 'mom']) need(MOMENTS.some((m) => m.value === 'child' && m.who.includes(p)), `${NAME[p]}一週內沒有單獨陪哪個孩子聊天`);
 for (const d of [5, 6]) need(MOMENTS.some((m) => m.day === d && m.value === 'game' && m.from >= 1080 && m.to - m.from >= 40), `週${DAYS[d]}晚上全家沒有一起玩桌遊`);
+// 爸爸和孩子不是只有聊天：常常陪小海開發遊戲，跟小夏推來推去；媽媽常常在睡前坐在客廳小桌子前面，和孩子們聊天、聽故事
+{ const list = (v) => MOMENTS.filter((m) => m.value === v), days = (v) => new Set(list(v).map((m) => m.day)).size, mins = (l) => l.reduce((s, m) => s + m.to - m.from, 0), WITH = { make: 'dad,umi', play: 'dad,natsu' };
+  for (const [v, who] of Object.entries(WITH)) { need(days(v) >= 3, `一週只有 ${days(v)} 天${NAMES[v]}`); for (const m of list(v)) need(m.who.join() === who, `${at(m.day, m.from)} ${NAMES[v]}：兩個人的時間沒有對上`); }
+  need(list('make').every((m) => m.to - m.from >= 20) && mins(list('make')) > 2 * mins(list('child').filter((m) => m.who.includes('umi'))), '小海和大人在一起時，應該多半是在開發遊戲，不是聊天');
+  need(list('play').every((m) => m.to - m.from >= 9 && m.to - m.from <= 20) && list('play').length > list('child').filter((m) => m.who.includes('natsu')).length, '爸爸和小夏應該常常推來推去、偶爾才坐下來聊天');
+  need(days('story') >= 3, `媽媽一週只有 ${days('story')} 天睡前和孩子聽故事`); for (const m of list('story')) need(m.who[0] === 'mom' && m.who.length > 1 && !m.who.includes('dad') && m.from >= 1200 && m.who.slice(1).every((k) => blocks(k, m.day).filter((b) => b.act === '睡覺' && b.from > 1080).every((b) => b.from >= m.to)), `${at(m.day, m.from)} ${NAMES.story}：應該是媽媽和孩子們，在睡前`);
+  need(KIDS.every((k) => list('story').some((m) => m.who.includes(k))), '有孩子整個星期都沒有和媽媽聽故事'); }
 }
 if (!bad.length) {
 // 假日在庭園運動，小春在旁邊拍大家，也有自己一個人拍的時候

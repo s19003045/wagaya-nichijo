@@ -110,7 +110,7 @@ class Rig {
   chat(talk, t, pose) {
     const q = sin(t * 3.1), s = this.s, y = this.goal[0].p.y * s; if (talk.say && FREE.L.has(pose)) this.hand('L', 0.2 + sin(t * 2.7) * 0.05, y + (0.3 + up(sin(t * 5.4)) * 0.07) * s, 0.25 + sin(t * 3.7) * 0.03, 0.8);
     if (talk.wave && FREE.R.has(pose)) this.hand('R', -0.3 * s + sin(t * 11) * 0.055, y + 0.68 * s, 0.1, 1);
-    talk.wave ? this.look3(-0.04, talk.yaw, 0.05) : talk.say ? this.look3(-0.02 + sin(t * 5.3) * 0.05, talk.yaw, sin(t * 2.3) * 0.07) : this.look3(0.04 + (sin(t * 0.7) > 0.1 ? up(q) * 0.13 : 0), talk.yaw, 0.03);
+    const dip = talk.dip ?? 0; talk.wave ? this.look3(-0.04, talk.yaw, 0.05) : talk.say ? this.look3(dip - 0.02 + sin(t * 5.3) * 0.05, talk.yaw, sin(t * 2.3) * 0.07) : this.look3(dip + 0.04 + (sin(t * 0.7) > 0.1 ? up(q) * 0.13 : 0), talk.yaw, 0.03);
   }
   speak(on, t, icon) {
     this.mouth.visible = !!on; if (on) this.mouth.scale.set(1 + sin(t * 9) * 0.15, 0.35 + Math.abs(sin(t * 11)) * 0.95, 1);
@@ -188,11 +188,12 @@ Object.assign(PROPS, {
 // 會面向鏡頭的小字：打呼、咚
 const word = (text, color, size = 0.2) => { const w = 60 + [...text].reduce((n, c) => n + (c < '~' ? 56 : 92), 0), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(w, 130, (g) => { g.font = '900 92px "PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 18; g.strokeStyle = '#fffaf0'; g.strokeText(text, w / 2, 68); g.fillStyle = color; g.fillText(text, w / 2, 68); }), transparent: true, depthWrite: false })); m.raycast = () => {}; m.userData.w = (size * w) / 130; m.userData.h = size; m.scale.set(m.userData.w, size, 1); return m; };
 export const HEART = 'M64 108 C20 76 12 52 20 36 C30 16 54 18 64 38 C74 18 98 16 108 36 C116 52 108 76 64 108 Z'; // 愛心的形狀，畫在 128×128 裡
-const balloon = (icon) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(icon.length > 2 ? 420 : 200, 170, (g, w) => {
+// 說話的框：句子長，框就跟著變寬
+const balloon = (icon) => { const wide = icon.length > 2 ? Math.max(420, icon.length * 72 + 84) : 200, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(wide, 170, (g, w) => {
   g.lineWidth = 9; g.strokeStyle = INK; g.fillStyle = '#fffaf0'; g.lineJoin = 'round'; g.beginPath(); g.roundRect(10, 10, w - 20, 110, 50); g.fill(); g.stroke(); g.beginPath(); g.moveTo(44, 116); g.lineTo(34, 156); g.lineTo(84, 118); g.closePath(); g.fill(); g.beginPath(); g.moveTo(44, 119); g.lineTo(34, 156); g.lineTo(84, 121); g.stroke();
   g.fillStyle = icon === '♪' ? '#e8776a' : icon === '！' ? '#e08a2c' : icon === '？' ? '#4d86cf' : INK;
   if (icon === '♥') { g.fillStyle = '#e8594c'; g.translate(w / 2 - 44, 24); g.scale(0.69, 0.69); g.fill(new Path2D(HEART)); } else if (icon === '…') for (const x of [-42, 0, 42]) { g.beginPath(); g.arc(w / 2 + x, 66, 12, 0, 7); g.fill(); } else { g.font = `900 ${icon.length > 2 ? 72 : 84}px "PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, w / 2, 70); }
-}), transparent: true, depthWrite: false })); m.raycast = () => {}; m.userData.h = 0.2; m.userData.w = icon.length > 2 ? 0.49 : 0.235; return m; };
+}), transparent: true, depthWrite: false })); m.raycast = () => {}; m.userData.h = 0.2; m.userData.w = (wide * 0.2) / 170; return m; };
 const grow = (m, k) => m.scale.set(m.userData.w * k + 0.001, m.userData.h * k + 0.001, 1);
 Object.assign(PROPS, {
   snore: () => { const g = new THREE.Group(); g.add(word('呼', '#5a6bb0', 0.2), word('～', '#5a6bb0', 0.2), word('呼', '#7a8acb', 0.15)); const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), new THREE.MeshBasicMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.72, depthWrite: false })); g.add(m); return g; },

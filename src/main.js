@@ -63,12 +63,12 @@ function stand(r) { aim(...r.eye); }
 let hintT; function say(t) { const h = $('#hint'); h.textContent = t; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4600); }
 
 const gone = (w) => w.away && !w.back; // 真的不在家；走在庭園裡、正要進門的人看得到，不算
-// 正在一起說話或玩桌遊的人：去找其中一個時，鏡頭要看得到大家的臉
-const company = (w) => (['heart', 'game'].includes(w.def?.pose) ? life.people.filter((q) => !q.away && q.def.value === w.def.value) : []);
+// 正在一起說話、玩遊戲、聽故事的人：去找其中一個時，鏡頭要看得到大家的臉
+const company = (w) => (w.def?.value && !w.def.yard ? life.people.filter((q) => !q.away && q.def.value === w.def.value) : []);
 const middle = (ws) => [0, 1].map((i) => ws.reduce((s, w) => s + w.spot[i], 0) / ws.length);
 // 走進去看時站在哪裡：看得到最多張臉、又不會貼在誰的背後
 function groupSpot(ws, cx, cz) { let best = null, top = -9; const here = roomAt(cx, cz); for (let i = 0; i < 36; i++) for (const d of [1, 1.25, 1.5, 1.8, 2.1]) { const a = (i / 36) * 6.283, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (hit(x, z) || roomAt(x, z) !== here || !sees(x, z, cx, cz)) continue; let s = d * 0.15; for (const w of ws) { const px = x - w.spot[0], pz = z - w.spot[1], q = Math.hypot(px, pz); s += (Math.sin(w.spot[4]) * px + Math.cos(w.spot[4]) * pz) / q / ws.length; if (q < 0.75) s -= 1.2; const t = Math.max(0, Math.min(1, ((w.spot[0] - x) * (cx - x) + (w.spot[1] - z) * (cz - z)) / (d * d))), off = Math.hypot(x + (cx - x) * t - w.spot[0], z + (cz - z) * t - w.spot[1]); if (ws.length > 2 && t < 0.8) s -= Math.max(0, 0.45 - off) * 3; } if (s > top) { top = s; best = [x, z]; } } return best; }
-function groupPose(ws) { const n = ws.length, [x, z] = middle(ws), a = Math.atan2(ws.reduce((s, w) => s + Math.sin(w.spot[4]), 0), ws.reduce((s, w) => s + Math.cos(w.spot[4]), 0)), k = Math.sqrt(fit()), b = n > 2 ? 2.7 : Math.max(-0.95, Math.min(0.95, a + 0.35)), d = n > 2 ? 2.7 : 2.5; return { p: [x + Math.sin(b) * d * k, (n > 2 ? 3.4 : 2.9) * k, z + Math.cos(b) * d * k], t: [x, 0.8, z], fov: 36 }; }
+function groupPose(ws) { const n = ws.length, [x, z] = middle(ws), fx = ws.reduce((s, w) => s + Math.sin(w.spot[4]), 0), fz = ws.reduce((s, w) => s + Math.cos(w.spot[4]), 0), a = Math.hypot(fx, fz) < 0.5 ? 0 : Math.atan2(fx, fz), k = Math.sqrt(fit()), b = n > 2 ? 2.7 : Math.max(-0.95, Math.min(0.95, a + 0.35)), play = ws[0].def.value === 'play' ? 1 : 0, d = (n > 2 ? 2.7 : 2.5) + play * 0.75, cx = x - play * 0.3; return { p: [cx + Math.sin(b) * d * k, (n > 2 ? 3.4 : 2.9 + play * 0.8) * k, z + Math.cos(b) * d * k], t: [cx, 0.8 + play * 0.1, z], fov: 36 }; } // 推來推去會左右移動，站遠一點看
 
 // 去找某個人：模型與平面圖會跟著他，走進去時站到他旁邊
 function visit(w, toggle) {

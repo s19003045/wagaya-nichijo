@@ -1,4 +1,4 @@
-// 家人好好相處的時刻：並肩談心、全家玩桌遊，還有人身邊淡淡的暖光和小愛心。
+// 家人好好相處的時刻：並肩聊天、全家玩桌遊，還有人身邊淡淡的暖光和小愛心。
 // 這裡只放動作、桌遊道具與光暈；什麼時候做寫在 schedule.js，在哪裡做寫在 activities.js
 import * as THREE from 'three';
 import { canvasTex, texMat } from './kit.js';
@@ -73,7 +73,7 @@ export function aura(scene) {
   return { pools, update(dt, t, groups) {
     pools.forEach((p, n) => {
       const o = groups[n]; p.k += ((o ? 1 : 0) - p.k) * Math.min(1, dt * 2.5); if (o) { p.o = o; p.g.position.set(o.x, 0, o.z); } p.g.visible = p.k > 0.02; if (!p.g.visible) return;
-      const wide = p.o.wide; p.glow.position.set(0, wide ? 0.95 : 0.85, 0); p.glow.scale.setScalar((wide ? 3 : 2.1) + sin(t * 1.1) * 0.06); p.glow.material.opacity = p.k * (0.42 + sin(t * 1.1) * 0.05);
+      const wide = p.o.wide; p.glow.position.set(0, wide ? 0.95 : 0.85, 0); p.glow.scale.setScalar((wide ? 3 : 2.1) + sin(t * 1.1) * 0.06); p.glow.material.opacity = p.k * (0.42 + sin(t * 1.1) * 0.05) * (p.o.dim ?? 1);
       p.hearts.forEach((m, i) => { const q = (t / 7.2 + i / p.hearts.length) % 1, a = i * 2.4 + Math.floor(t / 7.2 + i / p.hearts.length) * 1.7, r = wide ? 0.62 : 0.2; m.position.set(cos(a) * r + sin(q * 7 + i) * 0.05, (wide ? 1.3 : 1.22) + q * 0.62, sin(a) * r * 0.6); m.scale.setScalar(0.085 + ease(q * 3) * 0.045); m.material.opacity = p.k * Math.min(1, q * 6) * Math.min(1, (1 - q) * 2.6) * 0.95; });
     });
   } };

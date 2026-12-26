@@ -40,7 +40,7 @@ const dad = parse(`
   18:50 開發軟體
   20:30 引體向上
   20:42 伏地挺身
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 超慢跑
   21:37 看 YouTube
   21:50 寫日誌
@@ -66,7 +66,7 @@ const dadSat = parse(`
   09:05 禱告
   09:15 沿著街道慢跑
   09:58 開發軟體
-  10:24 爸媽談心（餐桌）
+  10:24 在餐桌旁聊天
   10:52 開發軟體
   12:10 邊用電腦邊吃中餐
   12:45 看 YouTube
@@ -80,7 +80,7 @@ const dadSat = parse(`
   19:45 開發軟體
   20:30 引體向上
   20:42 伏地挺身
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 看 YouTube
   21:50 寫日誌
   22:08 洗澡
@@ -109,7 +109,7 @@ const dadSun = parse(`
   20:14 開發軟體
   20:30 引體向上
   20:42 伏地挺身
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 看 YouTube
   21:50 寫日誌
   22:06 洗澡
@@ -141,7 +141,7 @@ const mom = parse(`
   18:15 吃晚餐
   18:50 看書
   20:10 用筆電
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 收窗簾（主臥室）
   21:32 洗澡
   21:46 吹頭髮（主臥室）
@@ -161,7 +161,7 @@ const momSat = parse(`
   09:20 澆花（小孩們的臥室）
   09:36 禱告
   10:00 用筆電
-  10:24 爸媽談心（餐桌）
+  10:24 在餐桌旁聊天
   10:52 用筆電
   11:10 拿食材
   11:26 準備中餐
@@ -177,7 +177,7 @@ const momSat = parse(`
   18:50 全家玩桌遊
   19:45 看書
   20:20 用筆電
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 收窗簾（主臥室）
   21:32 洗澡
   21:46 吹頭髮（主臥室）
@@ -209,7 +209,7 @@ const momSun = parse(`
   19:05 全家玩桌遊
   19:50 看書
   20:20 用筆電
-  20:53 爸媽談心
+  20:53 在餐桌旁聊天
   21:15 收窗簾（主臥室）
   21:32 洗澡
   21:46 吹頭髮（主臥室）
@@ -462,10 +462,23 @@ export const SNORE = {
 
 // 每個孩子每週一次，和爸爸或媽媽其中一個人單獨聊天：[星期（0 是週一）, 開始, 結束, 大人, 孩子]。同一段時間會同時排進大人和孩子的作息
 const ALONE = [[0, '19:30', '19:52', 'mom', 'umi'], [1, '19:37', '19:57', 'dad', 'haru'], [2, '19:34', '19:57', 'dad', 'natsu']];
-// 爸媽睡前談心大約兩天一次：這幾天沒有，換成做別的（爸爸），或是接著做原本的事（媽媽）
-const EARLY = [0, 2, 5], calm = (list, act) => list.map((day, d) => (EARLY.includes(d) ? tidy(day.flatMap(([t, a]) => (a !== '爸媽談心' ? [[t, a]] : act ? [[t, act]] : []))) : day));
+// 爸媽睡前聊天大約兩天一次，多半在餐桌旁：EARLY 這幾天沒有，換成做別的（爸爸），或是接著做原本的事（媽媽）
+const EARLY = [0, 2, 5], calm = (list, act) => list.map((day, d) => (EARLY.includes(d) ? tidy(day.flatMap(([t, a]) => (a !== '在餐桌旁聊天' || t < '20:00' ? [[t, a]] : act ? [[t, act]] : []))) : day));
+// 偶爾（週四）不坐餐桌，兩個人都洗好澡，躺在床上聊到睡著
+const IN_BED = { dad: { '20:53': '開發軟體', '22:29': '躺在床上聊天', '22:50': '睡覺' }, mom: { '20:53': null, '21:15': null, '22:05': '收窗簾（主臥室）', '22:16': '看書', '22:29': '躺在床上聊天', '22:50': '睡覺' } };
+// 平常的相處，一列排進好幾個人的作息：[星期, 開始, 結束, { 誰: 做什麼 }]。
+// 爸爸陪小海一起開發遊戲；跟小夏常常推來推去；媽媽睡前坐在客廳小桌子前面的地板上，和孩子們聊天、聽故事
+const MAKE = { dad: '陪小海開發遊戲', umi: '和爸爸一起開發遊戲' }, PUSH = { dad: '跟小夏推來推去', natsu: '跟爸爸推來推去' }, STORY = (...kids) => ({ mom: '和孩子們聊天聽故事', ...Object.fromEntries(kids.map((k) => [k, '和媽媽聊天聽故事'])) });
+const TOGETHER = [
+  [3, '19:29', '19:57', MAKE], [4, '19:25', '19:57', MAKE], [5, '15:22', '16:10', MAKE], [6, '17:40', '18:15', MAKE],
+  [1, '19:25', '19:37', PUSH], [2, '19:25', '19:34', PUSH], [4, '20:17', '20:30', PUSH], [5, '19:45', '19:57', PUSH],
+  [0, '20:33', '20:53', STORY('natsu', 'umi')], [1, '20:33', '20:53', STORY('haru', 'umi')], [3, '20:33', '20:53', STORY('natsu', 'umi')], [5, '20:33', '20:53', STORY('haru', 'natsu', 'umi')],
+];
+const together = (id, week) => week.map((day, d) => TOGETHER.filter((a) => a[0] === d && a[3][id]).reduce((list, [, from, to, who]) => insert(list, [from, to, who[id]]), day));
+// 聽故事的晚上，小海洗完澡直接到客廳，聽完才回房間拉窗簾、睡覺；小夏聽完才去洗澡
+const AFTER_TALE = { '20:29': null, '20:33': null, '20:47': null, '21:00': null, '20:54': '收窗簾（小孩們的臥室）', '21:04': '睡覺' }, THEN_BATH = { '20:50': null, '20:54': '洗澡', '21:03': null, '21:07': '吹頭髮（小春床邊）' };
 const WITH_KID = { haru: '陪小春單獨聊天', natsu: '陪小夏單獨聊天', umi: '陪小海單獨聊天' }, WITH_ME = { dad: '和爸爸單獨聊天', mom: '和媽媽單獨聊天' };
-const alone = (id, week) => week.map((day, d) => ALONE.filter((a) => a[0] === d && a.includes(id)).reduce((list, [, from, to, big, kid]) => insert(list, [from, to, id === big ? WITH_KID[kid] : WITH_ME[big]]), day));
+const alone = (id, week) => together(id, week).map((day, d) => ALONE.filter((a) => a[0] === d && a.includes(id)).reduce((list, [, from, to, big, kid]) => insert(list, [from, to, id === big ? WITH_KID[kid] : WITH_ME[big]]), day));
 
 // 順序：一 二 三 四 五 六 日
 export const WEEK = {
@@ -473,7 +486,7 @@ export const WEEK = {
     dadLate,
     insert(patch(dadHome, { ...BAR, ...WINE }), ['18:50', '19:15', '洗碗']),
     insert(EAT(dad, PC), ['02:10', '02:22', '小腿抽筋']),
-    patch(dad, WALK('開發軟體')),
+    patch(dad, { ...WALK('開發軟體'), ...IN_BED.dad }),
     EAT(patch(dad, { ...LUNCH, ...BAR }), PC),
     insert(patch(dadSat, SNACK), ['02:50', '03:08', '上廁所']),
     insert(patch(dadSun, BAR), ['00:50', '01:02', '腳趾抽筋']),
@@ -482,7 +495,7 @@ export const WEEK = {
     patch(mom, { '14:10': '彈鋼琴（主臥室）', '14:50': '用客廳電腦', '15:28': '用筆電', '15:10': null }),
     momWork,
     insert(patch(mom, { '18:50': '去跳舞運動', '20:10': null, '20:30': '用筆電' }), ...FOLD),
-    insert(patch(mom, WALK('看書')), ...FOLD),
+    insert(patch(mom, { ...WALK('看書'), ...IN_BED.mom }), ...FOLD),
     patch(momWork, LUNCH),
     insert(momSat, ...FOLD),
     momSun,
@@ -497,21 +510,21 @@ export const WEEK = {
     haruSun,
   ])),
   natsu: alone('natsu', dinner([
-    insert(natsu, BAG, TRASH, HANG),
+    insert(patch(natsu, THEN_BATH), BAG, TRASH, HANG),
     insert(JOBS(natsu, WASH), TEASE),
     JOBS(EAT(patch(natsu, { '16:40': '跟倉鼠玩', '17:02': '讀書', '17:10': null }), STUDY), WASH),
-    insert(patch(natsu, { '21:22': '泡茶' }), BAG, TRASH, HANG),
+    insert(patch(natsu, { '21:22': '泡茶', ...THEN_BATH }), BAG, TRASH, HANG),
     insert(JOBS(EAT(natsu, STUDY)), ['01:25', '01:35', '腳趾抽筋'], ['01:35', '01:56', '跟倉鼠玩']),
-    natsuSat,
+    patch(natsuSat, THEN_BATH),
     insert(natsuSun, TEASE),
   ])),
   umi: alone('umi', dinner([
-    JOBS(FELL(umi, '02:20')),
-    JOBS(patch(umi, { '17:04': '發明小東西' })),
+    JOBS(FELL(patch(umi, AFTER_TALE), '02:20')),
+    JOBS(patch(umi, { '17:04': '發明小東西', ...AFTER_TALE })),
     insert(patch(umi, { '15:38': '盪單槓', '15:49': '看雜誌', '17:04': '做實驗' }), BAG, TRASH, HANG),
-    JOBS(FELL(patch(umi, { '17:04': '發明小東西' }), '01:30')),
+    JOBS(FELL(patch(umi, { '17:04': '發明小東西', ...AFTER_TALE }), '01:30')),
     insert(JOBS(umi, WASH), TEASE),
-    FELL(patch(umiSat, { '16:50': '盪單槓', '17:01': '寫 Scratch 遊戲', '17:00': null }), '03:00'),
+    FELL(patch(umiSat, { '16:50': '盪單槓', '17:01': '寫 Scratch 遊戲', '17:00': null, ...AFTER_TALE }), '03:00'),
     umiSun,
   ])),
 };
@@ -534,14 +547,16 @@ export const STORM = {
     12:47 洗碗
     13:12 開發軟體
     15:02 吃剛烤好的點心
-    15:32 開發軟體
+    15:32 陪小海開發遊戲
+    16:02 開發軟體
     18:12 吃晚餐
     18:47 全家玩桌遊
-    19:39 看 YouTube
+    19:39 跟小夏推來推去
+    19:51 看 YouTube
     20:34 引體向上
     20:46 伏地挺身
     20:57 開發軟體
-    21:46 爸媽談心
+    21:46 在餐桌旁聊天
     22:05 寫日誌
     22:19 洗澡
     22:32 吹頭髮（主臥室）
@@ -573,10 +588,11 @@ export const STORM = {
     18:12 吃晚餐
     18:47 全家玩桌遊
     19:39 看書
-    20:34 用筆電
+    20:22 和孩子們聊天聽故事
+    20:42 用筆電
     21:17 洗澡
     21:31 吹頭髮（主臥室）
-    21:46 爸媽談心
+    21:46 在餐桌旁聊天
     22:05 睡覺
   `),
   haru: parse(`
@@ -599,6 +615,8 @@ export const STORM = {
     18:12 吃晚餐
     18:47 全家玩桌遊
     19:39 做手工藝
+    20:22 和媽媽聊天聽故事
+    20:42 做手工藝
     20:54 看書
     21:41 洗澡
     21:55 邊吹頭髮邊滑手機
@@ -624,11 +642,13 @@ export const STORM = {
     17:56 幫忙端菜
     18:12 吃晚餐
     18:47 全家玩桌遊
-    19:39 做手工藝
-    20:34 洗澡
-    20:47 吹頭髮（小春床邊）
-    21:06 看書
-    21:28 睡覺
+    19:39 跟爸爸推來推去
+    19:51 做手工藝
+    20:22 和媽媽聊天聽故事
+    20:42 洗澡
+    20:55 吹頭髮（小春床邊）
+    21:14 看書
+    21:32 睡覺
   `),
   umi: parse(`
     00:00 睡覺
@@ -645,7 +665,7 @@ export const STORM = {
     12:47 看雜誌
     13:32 做實驗
     15:02 吃剛烤好的點心
-    15:32 寫 Scratch 遊戲
+    15:32 和爸爸一起開發遊戲
     16:02 一起做手工藝
     17:12 跳高碰門框
     17:20 看 chat
@@ -654,8 +674,9 @@ export const STORM = {
     18:47 全家玩桌遊
     19:39 玩積木
     20:10 洗澡
-    20:22 靠牆玩平板
-    20:49 睡覺
+    20:22 和媽媽聊天聽故事
+    20:42 靠牆玩平板
+    20:56 睡覺
   `),
 };
 

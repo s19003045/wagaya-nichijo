@@ -71,6 +71,7 @@ const SOUND = {
   brush: { loop: 'tap', k: 0.55 }, dishes: { loop: 'tap', beat: ['clink', 0.9, 2.4] }, water: { loop: 'trickle' }, pour: { loop: 'trickle', k: 0.7 }, stir: { loop: 'sizzle', beat: ['clink', 1.2, 3] }, dry: { loop: 'dryer' }, washer: { loop: 'washer' }, thaw: { loop: 'oven', end: 'ding' },
   chop: { beat: ['chop', 0.2, 0.26], burst: [4, 7, 0.7, 1.3] }, whisk: { beat: ['whisk', 0.17, 0.2], burst: [8, 14, 0.5, 1] }, eat: { beat: ['clink', 0.9, 2.8] }, standEat: { beat: ['clink', 1.4, 3.6] }, eatWrite: { beat: ['clink', 2, 5] }, putdown: { end: 'clink' }, read: { beat: ['page', 7, 15] }, prone: { beat: ['page', 6, 13] },
   write: { beat: ['pen', 0.18, 0.34], burst: [4, 10, 0.8, 2.6] }, craft: { beat: ['pen', 0.5, 1.4] }, type: { beat: ['key', 0.07, 0.17], burst: [5, 18, 0.4, 1.8] }, sitType: { beat: ['key', 0.09, 0.22], burst: [4, 12, 0.5, 2] }, laptop: { beat: ['key', 0.08, 0.2], burst: [4, 14, 0.5, 2.2] },
+  build: { beat: ['key', 0.09, 0.22], burst: [4, 12, 0.5, 2] }, shove: { beat: ['step', 0.36, 0.6] },
   bagging: { beat: ['cloth', 1.8, 3.4] }, hang: { beat: ['cloth', 2.2, 4] }, fold: { beat: ['cloth', 2, 3.6] }, stow: { beat: ['cloth', 2.2, 4] }, jog: { beat: ['step', 0.35, 0.37] }, pullup: { beat: ['creak', 2.9, 3.1] }, swing: { beat: ['creak', 1.02, 1.05] }, sip: { start: 'cork', beat: ['clink', 5, 10] }, supper: { start: 'fizz', beat: ['clink', 1.6, 3.8] }, paint: { beat: ['pen', 0.45, 1.3] }, blocks: { beat: ['tok', 1.68, 1.72] }, invent: { beat: ['ratchet', 1.1, 2.6] }, lab: { loop: 'bubble', beat: ['clink', 4, 8] }, dance: { loop: 'dance', beat: ['step', 60 / TEMPO, 60 / TEMPO] }, bike: { loop: 'bike' }, toilet: { end: 'flush' },
 };
 
@@ -125,6 +126,8 @@ export function effects(ctx, out, { life, reg }) {
     }
     // 桌遊：骰子落在桌上、棋子一格一格走
     { const g = life.board, beat = g.on ? g.beat : ''; if (changed('game', beat) && beat && !jumped) at('tok', g.x, g.z, beat[0] === 'd' ? 0.75 : 0.4, beat[0] === 'd' ? 0.82 : 1.35); }
+    // 一起做事的聲音：做出遊戲擊掌、推來推去撞在一起、故事書翻頁
+    for (const [kind, beat, x, z] of life.bond.beats()) if (changed(`bond-${kind}`, beat) && beat && !jumped) at(...{ make: ['chop', x, z, 1, 1.5], play: ['thump', x, z, 0.35, 1.5], story: ['page', x, z] }[kind]);
     { const g = life.birdie, beat = g.on ? g.beat : ''; if (changed('birdie', beat) && beat && !jumped) at('smash', COURT.x, COURT.z); }
     // 雨聲和風聲：走進屋裡會變小聲
     { const y = life.sky, out = inside ? (ears === 'yard' ? 1 : 0.42) : 0.6; if (y.rain > 0.1) want.set('rain', [Math.min(1, y.rain) * out, 0]); if (y.wind > 0.3) want.set('wind', [y.wind * out, 0]); }

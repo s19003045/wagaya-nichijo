@@ -1,8 +1,8 @@
-// 從作息表整理出一家人的相處時刻，給檢查腳本用：爸媽談心與散步、親子單獨聊天、假日全家桌遊
+// 從作息表整理出一家人的相處時刻，給檢查腳本用：爸媽聊天與散步、親子單獨聊天、爸爸陪小海做遊戲、和小夏推來推去、睡前聽故事、假日全家桌遊
 import { FAMILY, DAYS, blocks } from '../src/schedule.js';
 import { ACTS } from '../src/activities.js';
 
-export const NAMES = { couple: '爸媽談心、散步', child: '親子單獨聊天', game: '假日桌遊夜' };
+export const NAMES = { couple: '爸媽聊天、散步', child: '親子單獨聊天', make: '爸爸陪小海開發遊戲', play: '爸爸和小夏推來推去', story: '睡前聊天聽故事', game: '假日桌遊夜' };
 
 // 一週裡所有這樣的時刻：同一天、同一時間、做同一件事的人算成一次
 export const MOMENTS = DAYS.flatMap((_, day) => {

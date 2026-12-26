@@ -61,6 +61,7 @@ export function buildRooms(scene, reg) {
     place(P.diningChair(), 1.2, 0.5, E, { solid: [0.4, 0.4] }); place(P.diningChair(), 2.42, 1.2, N, { solid: [0.4, 0.4] });
     // 全家一起吃飯時才拉出來的圓凳
     reg.stools = {}; for (const [id, x] of [['mom', 1.42], ['haru', 1.92]]) { const st = B().cyl(0.17, 0.17, 0.05, CREAM, 0, 0.45, 0, { seg: 22 }); for (const a of [0.8, 2.37, 3.94, 5.5]) st.cyl(0.018, 0.022, 0.45, DARK, Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, { seg: 8 }); reg.stools[id] = place(st.build(), x, 1.2); reg.free.push(reg.stools[id]); }
+    reg.stools.dad = reg.stools.mom.clone(); reg.stools.dad.position.set(3.74, 0, 1.02); scene.add(reg.stools.dad); reg.free.push(reg.stools.dad); // 爸爸陪小海做遊戲時坐的
 
     // 小海的電腦桌：綠色椅子前面，雙螢幕，主機放在桌上右邊
     const desk = P.table(0.88, 0.62, 0.7, '#e6e8e4', '#cfd4d3', { l: 0.05, apron: false }), dy = 0.7;

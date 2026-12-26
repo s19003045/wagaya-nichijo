@@ -12,6 +12,7 @@ import { food } from './habits.js';
 import { playground } from './hamster.js';
 import { talks } from './talk.js';
 import { gameTable, aura } from './together.js';
+import { bonds, GAME } from './bond.js';
 import { makeNav } from './nav.js';
 import { makeRobot } from './robot.js';
 import { kidNight, pillowAt, quiltAt, snoring, sideOf } from './night.js';
@@ -19,7 +20,7 @@ import * as tx from './textures.js';
 
 const DRAW = 1.6; // 拉一次窗簾要幾秒
 
-const SCREEN = { code: [tx.claudeCode, tx.codex], video: [tx.video, tx.videoList], scratch: [tx.scratchBlocks, tx.scratchStage], web: [tx.recipe, tx.report], chat: [tx.chat, tx.chatPic] };
+const SCREEN = { code: [tx.claudeCode, tx.codex], video: [tx.video, tx.videoList], scratch: [tx.scratchBlocks, tx.scratchStage], game: [tx.scratchBlocks, GAME.game], won: [tx.scratchBlocks, GAME.won], web: [tx.recipe, tx.report], chat: [tx.chat, tx.chatPic] };
 const ROOM_BY = { 浴室門: 'bath', 小孩們的臥室門: 'bedroom' }; // 關著門做事時，只有要進這間房間的人會開門
 const DOOR_AT = { 書房門: [-0.62, 0], 小孩們的臥室門: [0.62, 0], 主臥室門: [0.7, 3.75], 大門: [-0.9, 3.75], 浴室門: [-4.15, 2.27], 後陽台門: [-3.58, -1.9] };
 // 出門時沿著踏石走出院子、走下石階；TRAIL 是門外開始的路線，SIDE 是一起出門時各走各的邊、REAR 是回家時誰走在後面
@@ -60,7 +61,7 @@ export function makeLife(scene, reg) {
     // 騎完車先騎回停車的地方，再用走的
     let ride = []; if (prev?.riding && !def.riding) { const [bx, bz] = BIKES[RIDE[w.id]], stop = [bx + 0.42, bz - 0.1]; ride = outer(from, stop) ?? [stop]; start = stop; }
     if (def.via && !more) { const a = go(start, def.via), b = go(def.via, [ax, az]); mid = a && b && [...a.slice(0, -1), def.via, ...b.slice(1)]; } else mid = go(start, [ax, az]);
-    w.carry = def.bring ?? (prev?.carry && def.kind === 'cook' ? prev.carry : wasAway ? prev?.home : held) ?? null;
+    w.carry = def.bring ?? prev?.take ?? (prev?.carry && def.kind === 'cook' ? prev.carry : wasAway ? prev?.home : held) ?? null;
     w.path = leaving && !indoors(start[0], start[1]) ? [...ride, ...(outer(start, trail[1]) ?? []), ...trail.slice(1)] : [...ride, ...(mid ?? [from, [ax, az]]), [x, z], ...trail]; w.mount = ride.length ? w.path.length - ride.length : 0; w.walking = true; if (prevY && same) { w.down = w.path.length; w.downY = prevY; } w.far = w.path.reduce(([d, x0, z0], [x1, z1]) => [d + Math.hypot(x1 - x0, z1 - z0), x1, z1], [0, w.x, w.z])[0]; w.pack = !!def.pack || (wasAway && !!prev?.pack); w.stuck = !mid;
     // 分段做的事：把後面幾段要走的路也算進去，才知道要走多快、每一段能停多久
     if (w.legs) { const rest = w.legs.slice(w.leg); rest.slice(1).reduce((p, l) => { const s = l.to ?? l.among[0], q = go([p[2], p[3]], [s[2], s[3]]) ?? []; q.forEach(([a, c], i) => i && (w.far += Math.hypot(a - q[i - 1][0], c - q[i - 1][1]))); w.far += 0.6; return s; }, w.spot); w.rush = (rest.reduce((n, l) => n + (l.hold < 99 ? l.hold : 0), 0) * clock.rate) / (0.3 * Math.max(1, w.block.to - clock.min)); }
@@ -88,7 +89,7 @@ export function makeLife(scene, reg) {
   const night = (w) => (w.id === 'umi' && !w.walking && (w.act === '睡覺' || w.act === '睡到床下') ? kidNight(clock.day, clock.min, w.act) : null);
   // 睡覺時翻身：慢慢轉到該躺的那一側；小海早上擠到媽媽旁邊時，兩個人面對面
   const cuddle = () => people.umi.act === '睡在媽媽旁邊' && !people.umi.walking;
-  const roll = (w, step, snap) => { const to = w.walking || w.def.pose !== 'sleep' || snores(w) ? 0 : w.act === '睡在媽媽旁邊' ? 1 : w.id === 'mom' && cuddle() ? -1 : sideOf(w.id, clock.day, clock.min); w.side = snap || w.side === undefined ? to : w.side + Math.sign(to - w.side) * Math.min(Math.abs(to - w.side), step); w.turning = Math.abs(to - w.side) > 0.12; };
+  const roll = (w, step, snap) => { const to = w.walking || (w.def.pose !== 'sleep' && w.def.pose !== 'pillow') || snores(w) ? 0 : w.def.pose === 'pillow' ? (w.id === 'dad' ? 1 : -1) : w.act === '睡在媽媽旁邊' ? 1 : w.id === 'mom' && cuddle() ? -1 : sideOf(w.id, clock.day, clock.min); w.side = snap || w.side === undefined ? to : w.side + Math.sign(to - w.side) * Math.min(Math.abs(to - w.side), step); w.turning = Math.abs(to - w.side) > 0.12; };
   // 寫作業寫到一半分心：每 24 分鐘有 9 分鐘在滑手機
   const lapse = (w) => !w.walking && w.def.lapse?.includes(w.id) && w.here > 2 && (clock.min - nowOf(w).from) % 24 > 15;
   const snores = (w) => !w.walking && w.act === '睡覺' && snoring(w.id, clock.day, clock.min);
@@ -97,19 +98,20 @@ export function makeLife(scene, reg) {
   const screens = {}; const showOn = (who, key) => { if (screens[who] === key) return; screens[who] = key; reg.screens[who].forEach((g, i) => { const m = g.children.at(-1).material; m.map = key ? SCREEN[key][i] : tx.off; m.needsUpdate = true; }); };
   // 餐桌上的菜：端到了才出現，吃飽就收掉；開飯後碗都拿在手上。擺菜時先把桌上的杯盤雜物移開
   reg.feast = Object.fromEntries(Object.entries(FEAST).map(([k, [x, y, z]]) => { const o = food(k); o.position.set(x, y, z); o.visible = false; scene.add(o); return [k, o]; }));
-  const board = gameTable(scene), warm = aura(scene);
+  const board = gameTable(scene), warm = aura(scene), bond = bonds();
   const lay = () => { const eating = all.some((w) => !w.away && w.def.table), on = new Set(eating ? ['dish', 'soup', 'greens', 'rice'] : all.flatMap((w) => (w.away ? [] : [...(w.give ?? [])]))); let any = board.on || all.some((w) => !w.away && w.def.tidy); for (const k in reg.feast) { const v = on.has(k); any ||= v; if (reg.feast[k].visible !== v) { reg.feast[k].visible = v; reg.moved = true; } } if (reg.clutter.visible === any) { reg.clutter.visible = !any; reg.moved = true; } };
   const slotOf = (w, k) => { const [x, , z] = FEAST[k] ?? FEAST.soup, dx = x - w.x, dz = z - w.z, c = Math.cos(w.ry), s = Math.sin(w.ry); return [dx * c - dz * s, 0, dx * s + dz * c]; };
   // 某個地方在這個人自己的座標裡是哪裡 [左右, 高, 前後]
   const local = (w, x, y, z) => { const dx = x - w.x, dz = z - w.z, c = Math.cos(w.ry), s = Math.sin(w.ry); return [dx * c - dz * s, y, dx * s + dz * c]; };
   const settled = (w, pose) => !w.away && !w.walking && w.def.pose === pose, seatOf = (w) => (typeof w.def.seat === 'object' ? w.def.seat[w.id] : w.def.seat);
-  // 談心：對方的肩膀在哪裡、兩人的手牽在哪裡
+  // 並肩聊天：對方的肩膀在哪裡、兩人的手牽在哪裡
   const close = (w) => { const o = settled(w, 'heart') && all.find((q) => q !== w && settled(q, 'heart') && q.def.value === w.def.value && Math.hypot(q.x - w.x, q.z - w.z) < 1.1); return o ? { mate: local(w, o.x, seatOf(o) + 0.27 * o.h, o.z), hold: w.def.cups ? local(w, 1.52, 0.785, 0.78) : local(w, (w.x + o.x) / 2, seatOf(w) + 0.04, (w.z + o.z) / 2 + 0.1) } : {}; };
   const gaming = (w) => { const s = board.turn; return board.on && settled(w, 'game') ? { ...s, mine: s.who === w.id, seat: all.indexOf(w), pawn: local(w, ...board.pawn), die: local(w, board.die.x, board.die.y, board.die.z) } : null; };
   const play = playground(scene, reg, nav);
-  // 正在談心的兩個人、正在玩桌遊的一家人：身邊有淡淡的暖光和小愛心
-  const cosy = () => { const out = [], seen = new Set(); for (const w of all) { if (seen.has(w) || !settled(w, 'heart') || w.here < 0.6) continue; const o = all.find((q) => q !== w && settled(q, 'heart') && q.def.value === w.def.value && Math.hypot(q.x - w.x, q.z - w.z) < 1.1); if (o) { seen.add(o); out.push({ x: (w.x + o.x) / 2, z: (w.z + o.z) / 2 }); } }
-    { const [a, b] = all.filter((w) => settled(w, 'stroll') && w.here > 0.6); if (b) out.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }); } if (board.on) out.push({ x: board.x, z: board.z, wide: true }); return out; };
+  // 正在聊天的兩個人、正在一起玩或聽故事的人：身邊有淡淡的暖光和小愛心
+  const near = (w, q) => ['heart', 'pillow'].includes(w.def.pose) && settled(w, w.def.pose) && settled(q, w.def.pose);
+  const cosy = () => { const out = [], seen = new Set(); for (const w of all) { if (seen.has(w) || !near(w, w) || w.here < 0.6) continue; const o = all.find((q) => q !== w && near(w, q) && q.def.value === w.def.value && Math.hypot(q.x - w.x, q.z - w.z) < 1.1); if (o) { seen.add(o); out.push({ x: (w.x + o.x) / 2, z: (w.z + o.z) / 2 }); } }
+    { const [a, b] = all.filter((w) => settled(w, 'stroll') && w.here > 0.6); if (b) out.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }); } if (board.on) out.push({ x: board.x, z: board.z, wide: true }); return [...out, ...bond.groups()]; };
   // 快到家的人：最後幾分鐘從石階走上來、穿過院子走到大門口。傳回現在走到哪裡
   const coming = (w) => { const b = nowOf(w), left = b.to - clock.min, next = blocksOf(w.id, clock.day).find((q) => q.from >= b.to); if (left > HOMING || !next || b.to - b.from < 18 || ACTS[next.act].kind === 'out') return null; const p = [OUT, ...trailOf(w.id)]; let d = (left / HOMING) * 15.6 + REAR[w.id]; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az); if (d <= l) return [ax + ((bx - ax) * d) / l, az + ((bz - az) * d) / l, Math.atan2(ax - bx, az - bz)]; d -= l; } return null; };
   // 正在庭園裡動的人：跑步、騎車沿著街道前進，打羽球的跟著球跑，拍照的換地方
@@ -124,7 +126,7 @@ export function makeLife(scene, reg) {
     sky.update(dt, t, sky.fresh); sky.fresh = false;
     if ((tick += dt) > 0.12 || clock.rate > 4) { tick = 0; sync(false); }
     const pace = clock.playing ? Math.min(4.2, Math.max(1, clock.rate ** 0.62)) : 1, speed = 1.15 * pace, snap = all.some((w) => w.fresh && !w.away);
-    board.update(t, all.filter((w) => settled(w, 'game') && w.here > 0.3)); birdie.update(t, all.filter((w) => settled(w, 'shuttle'))); bar = all.find((w) => settled(w, 'pullup')) ?? null;
+    bond.update(t, all, clock.day); board.update(t, all.filter((w) => settled(w, 'game') && w.here > 0.3)); birdie.update(t, all.filter((w) => settled(w, 'shuttle'))); bar = all.find((w) => settled(w, 'pullup')) ?? null;
     for (const w of all) {
       const r = w.p.root; let k = 1 - Math.exp(-dt * 11); r.visible = !w.away; w.onBike = false;
       if (w.away) {
@@ -145,7 +147,7 @@ export function makeLife(scene, reg) {
       if (w.homing && indoors(w.x, w.z)) { w.homing = false; w.call = '我回來了'; w.callT = 2.4; }
       // 小海走過門口時，常常順便跳起來碰一下門框
       if (w.id === 'umi' && w.walking && clock.rate <= 4 && clock.min > 390 && clock.min < 1230) { const door = HOP_DOORS.find((n) => Math.hypot(w.x - DOOR_AT[n][0], w.z - DOOR_AT[n][1]) < 0.36); if (door && w.hopped !== door && !w.carry) { w.hopped = door; if (Math.sin(clock.min * 12.9 + clock.day) > -0.5) w.hop = 0.001; } else if (!door && !w.hop) w.hopped = null; } if (w.hop) { w.hop += dt / HOP; if (w.hop >= 1 || !w.walking) w.hop = 0; }
-      w.ry = turn(w.ry, w.goalRy ?? w.ry, w.fresh ? 1 : Math.min(1, k * 1.1)); r.position.set(w.x + dodge(w), w.gy, w.z); r.rotation.y = w.ry;
+      w.ry = turn(w.ry, w.goalRy ?? w.ry, w.fresh ? 1 : Math.min(1, k * 1.1)); r.position.set(w.x + dodge(w) + bond.slide(w, dt), w.gy, w.z); r.rotation.y = w.ry;
       // 孩子剛好要從吊著單槓的爸爸旁邊過，也會說一聲借過
       if (bar && w !== bar && w.walking && KIDS.includes(w.id)) { const d = Math.hypot(w.x - bar.x, w.z - bar.z); if (d < 1.2 && !w.excused) { w.excused = true; if (w.callT <= 0) { w.call = '借過～'; w.callT = 1.9; } } else if (d > 1.7) w.excused = false; }
       w.here = w.walking ? 0 : w.here + dt * Math.max(pace, w.legs ? w.rush ?? 1 : 1); w.callT -= dt * pace;
@@ -160,11 +162,11 @@ export function makeLife(scene, reg) {
       const hidden = d.opens?.includes('shower') && !w.walking && w.here > 0.75; r.visible = !hidden; w.hidden = hidden; // 洗澡時人在拉上的浴簾後面，不畫出來
       roll(w, dt * pace * 0.8, k === 1); const off = w.off = lapse(w), sit = d.pose === 'lace', snore = snores(w), seat = seatOf(w);
       const wetWalk = sky.wet && w.walking && d.pose !== 'lace' && (d.kind === 'out' || w.damp), brella = wetWalk && (!indoors(w.x, w.z) ? 'open' : w.damp && w.z < 3 ? null : 'shut');
-      w.p.update(w.walking ? (w.onBike ? 'bike' : 'walk') : w.fall < 1 ? 'tumble' : drawing ? 'draw' : zz?.pose ?? (zz ? 'messy' : off ? 'phone' : d.pose), t, { k, here: w.here, wet: sky.wet, brella, hop: w.hop, dist: w.rolled, play: birdie.of(w), tease: w === bar ? tease(w) : null, low: d.low, pic: d.pic, beat: api.beat?.(), talk: w.talk, ...close(w), host: d.host, cups: d.cups, game: gaming(w), call: w.callT > 0 && w.call ? w.call : undefined, shod: [w.shoes > 0, w.shoes > 1], side: zz ? 0 : w.side, done: Math.min(1, w.here / (d.hold ?? 1)), item: d.item, slot: d.gives && slotOf(w, d.gives[0]), dish: d.table ? (d.watch ? null : w.id === 'umi' ? [-0.2, 0.8, 0.46] : undefined) : undefined, work: dressed(w), snore, seat, gaze: d.gaze?.[w.id], slim: d.slim, v: zz?.v, mate: d.pose === 'stroll' && !w.walking ? all.some((o) => o !== w && settled(o, 'stroll')) : false, props: d.pose === 'stroll' && !w.walking ? (sky.wet && w.id === 'dad' ? ['brella'] : []) : w.onBike ? ['bike'] : w.fall < 1 ? [] : zz ? [...(zz.props ?? []), ...(d.floor && w.here < 1.6 ? ['thump'] : [])] : off ? ['workbook', 'phone'] : sit && !w.walking ? [w.pack && 'pack', w.carry].filter(Boolean) : undefined, roll: w.fall * Math.PI * 2, poof: Math.max(0, 1 - Math.abs(w.here - 1.3) / 1.05) ** 0.6, shut: !w.walking && (d.kind === 'sleep' && d.pose !== 'doze' || w.fall < 1 || (d.pose === 'doze' && Math.sin(t * 0.35) > -0.2)), carry: w.carry, draw: w.here / DRAW, opens: d.curtain?.[1], canY: d.canY, reach: d.reach, y: w.fall < 1 ? w.fell[2] * (1 - w.fall ** 2) + Math.sin(w.fall * Math.PI) * 0.12 : zz?.y ?? lying ?? 0, top: d.tops?.[i] ?? (d.pose === 'stir' ? 0.89 : 1.047), waterY: d.waterY, stride: w.stride, pack: w.pack, floor: w.walking || lying === undefined }, w.fall < 1 ? 1 : k);
+      w.p.update(w.walking ? (w.onBike ? 'bike' : 'walk') : w.fall < 1 ? 'tumble' : drawing ? 'draw' : zz?.pose ?? (zz ? 'messy' : off ? 'phone' : d.pose), t, { k, here: w.here, wet: sky.wet, brella, hop: w.hop, dist: w.rolled, play: birdie.of(w), tease: w === bar ? tease(w) : null, bond: bond.of(w), low: d.low, pic: d.pic, beat: api.beat?.(), talk: w.talk, ...close(w), host: d.host, cups: d.cups, game: gaming(w), call: w.callT > 0 && w.call ? w.call : undefined, shod: [w.shoes > 0, w.shoes > 1], side: zz ? 0 : w.side, done: Math.min(1, w.here / (d.hold ?? 1)), item: d.item, slot: d.gives && slotOf(w, d.gives[0]), dish: d.table ? (d.watch ? null : w.id === 'umi' ? [-0.2, 0.8, 0.46] : undefined) : undefined, work: dressed(w), snore, seat, gaze: d.gaze?.[w.id], slim: d.slim, v: zz?.v, mate: d.pose === 'stroll' && !w.walking ? all.some((o) => o !== w && settled(o, 'stroll')) : false, props: d.pose === 'stroll' && !w.walking ? (sky.wet && w.id === 'dad' ? ['brella'] : []) : w.onBike ? ['bike'] : w.fall < 1 ? [] : zz ? [...(zz.props ?? []), ...(d.floor && w.here < 1.6 ? ['thump'] : [])] : off ? ['workbook', 'phone'] : sit && !w.walking ? [w.pack && 'pack', w.carry].filter(Boolean) : undefined, roll: w.fall * Math.PI * 2, poof: Math.max(0, 1 - Math.abs(w.here - 1.3) / 1.05) ** 0.6, shut: !w.walking && (d.kind === 'sleep' && d.pose !== 'doze' || w.fall < 1 || (d.pose === 'doze' && Math.sin(t * 0.35) > -0.2)), carry: w.carry, draw: w.here / DRAW, opens: d.curtain?.[1], canY: d.canY, reach: d.reach, y: w.fall < 1 ? w.fell[2] * (1 - w.fall ** 2) + Math.sin(w.fall * Math.PI) * 0.12 : zz?.y ?? lying ?? 0, top: d.tops?.[i] ?? (d.pose === 'stir' ? 0.89 : 1.047), waterY: d.waterY, stride: w.stride, pack: w.pack, floor: w.walking || lying === undefined }, w.fall < 1 ? 1 : k);
     }
     reg.bikes.forEach((o, i) => { o.visible = !all.some((w) => w.onBike && RIDE[w.id] === i); });
     // 附近的人聊幾句、有人進出門時揮揮手
-    talks(all, t, (w) => ROOM_OF(w.x, w.z), snores, board.talk);
+    talks(all, t, (w) => ROOM_OF(w.x, w.z), snores, (w) => (w.def.pose === 'game' ? board.talk(w) : bond.talk(w)));
     warm.update(dt, t, cosy());
     lay(); play.update(dt * Math.min(2, pace), t, all.filter((w) => !w.away && !w.walking && w.def.pets && w.here > 0.5), all.filter((w) => !w.away), snap);
     for (const w of all) reg.shoes[w.id].forEach((o, i) => { const v = !w.away && !(w.shoes > i); if (o.visible !== v) { o.visible = v; reg.moved = true; } });
@@ -174,7 +176,7 @@ export function makeLife(scene, reg) {
     for (const id in reg.benches) slide(`b-${id}`, all.some((w) => !w.away && w.def.bench === id && Math.hypot(w.x - w.spot[0], w.z - w.spot[1]) < 1.1), reg.benches[id].userData.slide, dt * pace, snap);
     const bare = (shift['b-kids'] ?? 0) > 0.4; reg.pianoCloth[0].visible = !bare; reg.pianoCloth[1].visible = bare;
     const n = Math.round(hung() * reg.wash.length); reg.wash.forEach((o, i) => { if (o.visible !== i < n) { o.visible = i < n; reg.moved = true; } });
-    const mom = people.mom; reg.notebook.visible = !(mom.act === '用筆電' && !mom.walking); const kid = people.umi, bed = kid.zz, abed = kid.fall < 1 || (!kid.walking && !kid.away && ['睡覺', '睡到床下'].includes(kid.act)), nest = !kid.walking && !kid.away && kid.act === '靠牆玩平板'; reg.dollBlue.visible = !(bed?.props?.includes('dollBlue') || kid.act === '睡在媽媽旁邊'); reg.kidToys.visible = !abed && !nest; reg.leanPillow.userData.prop(!people.haru.walking && people.haru.act === '靠在床頭滑手機');
+    const mom = people.mom; reg.notebook.visible = !(mom.act === '用筆電' && !mom.walking); const kid = people.umi, bed = kid.zz, abed = kid.fall < 1 || (!kid.walking && !kid.away && ['睡覺', '睡到床下'].includes(kid.act)), nest = !kid.walking && !kid.away && kid.act === '靠牆玩平板'; reg.dollBlue.visible = !(bed?.props?.includes('dollBlue') || kid.act === '睡在媽媽旁邊' || (!kid.away && kid.def.take && !kid.walking) || (kid.walking && kid.carry === 'dollBlue')); reg.kidToys.visible = !abed && !nest; reg.leanPillow.userData.prop(!people.haru.walking && people.haru.act === '靠在床頭滑手機');
     { const put = (o, a) => { o.visible = !!a; if (!a) return; const key = a.join(); if (o.userData.at === key) return; o.userData.at = key; o.rotation.order = 'YXZ'; o.position.set(a[0], a[1], a[2]); o.rotation.set(a[4], a[3], 0); reg.moved = true; }; const n = kid.walking || kid.away || !abed ? null : bed; put(reg.kidPillow, pillowAt(n)); put(reg.kidQuilt, nest ? quiltAt({ quilt: 'kicked' }) : quiltAt(n)); }
     const wet = at.some((w) => w.hidden); reg.steam.visible = wet; if (wet) reg.steam.children.forEach((m, i) => { const q = (t * 0.16 + i / 9) % 1; m.position.set(Math.sin(i * 2.4 + t * 0.2) * 0.55, 0.75 + q * 1.15, Math.cos(i * 1.7) * 0.18 - q * 0.12); m.scale.setScalar(0.5 + q * 1.3); m.material.opacity = 0.5 * Math.sin(q * Math.PI); });
     robot.update(dt);
@@ -182,7 +184,7 @@ export function makeLife(scene, reg) {
     for (const id in reg.stools) reg.stools[id].visible = !!people[id].def.chair?.includes(id) && !(people[id].legs && people[id].walking);
     for (const id in reg.duvets) reg.duvets[id].visible = !(people[id].spot && !people[id].walking && people[id].def.y?.[id] !== undefined && !people[id].def.sitUp);
     const tr = people.umi, meal = (tr.def.kind === 'meal' && !tr.def.watch) || ['game', 'craft'].includes(tr.def.pose); reg.swivel.position.set(meal ? 3.02 : 3.16, 0, meal ? 1.06 : 0.94); reg.swivel.rotation.y = turn(reg.swivel.rotation.y, meal ? tr.spot[4] : Math.PI, 0.2);
-    showOn('dad', !people.dad.walking && !people.dad.def.watch && people.dad.def.screen); showOn('umi', at.find((w) => w.def.pc || w.def.watch)?.def.screen);
+    showOn('dad', !people.dad.walking && !people.dad.def.watch && people.dad.def.screen); { const u = at.find((w) => w.def.pc || w.def.watch); showOn('umi', (u?.def.pose === 'build' && bond.screen()) || u?.def.screen); }
     // 有人走近時，關著的門會自己打開，走遠再關上
     for (const g of reg.doors) { const o = g.userData.door, c = DOOR_AT[o.name], busy = at.some((w) => w.def.shut === o.name && w.here > 0.3), keep = at.some((w) => w.def.keep === o.name); if (busy !== !!o.busy) { o.busy = busy; o.auto = false; o.isOpen = !busy; o.moving = true; } // 上廁所、洗澡時關門，好了再打開
       const near = keep || (robot.cleaning && CLEAN_DOORS.includes(o.name)) || (o.name === '大門' && api.guest && Math.hypot(api.guest.x - c[0], api.guest.z - c[1]) < (o.auto ? 1.5 : 1.2)) || all.some((w) => !w.away && w.walking && !(busy && ROOM_OF(w.spot[0], w.spot[1]) !== ROOM_BY[o.name] && ROOM_OF(w.x, w.z) !== ROOM_BY[o.name]) && Math.hypot(w.x - c[0], w.z - c[1]) < (o.auto ? 1.25 : 0.95)); if (near && !o.isOpen) { o.isOpen = o.auto = o.moving = true; } else if (!near && o.auto) { o.auto = o.isOpen = false; o.moving = true; } }
@@ -193,5 +195,5 @@ export function makeLife(scene, reg) {
   const textOf = (w) => (w.back ? '回家路上' : w.away || w.walking ? w.legs && !w.away && w.def.text && w.def.kind !== 'out' ? w.def.text : w.act : w.zz ? w.zz.text : snores(w) ? '打呼中' : w.def.pose === 'sleep' && w.turning ? '翻身' : w.act === '睡覺' && Math.abs(w.side ?? 0) > 0.6 ? '側躺著睡' : lapse(w) ? '寫到一半滑手機' : w.def.text ?? w.act);
   const roomOf = (w) => (w.away ? null : ROOM_OF(w.x, w.z));
   // guest：走進去時你自己站的地方，走近大門會自動打開
-  const api = { board, sky, birdie, curtainOpen, clock, people: all, by: people, seek, nextSky, update, roomOf, nav, robot, outText, textOf, hung, play, guest: null }; return api;
+  const api = { board, bond, sky, birdie, curtainOpen, clock, people: all, by: people, seek, nextSky, update, roomOf, nav, robot, outText, textOf, hung, play, guest: null }; return api;
 }

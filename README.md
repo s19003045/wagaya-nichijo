@@ -30,7 +30,8 @@
 | 想改的 | 檔案 |
 |---|---|
 | 作息時間 | `src/schedule.js` |
-| 談心、單獨聊天、玩桌遊的動作與棋盤 | `src/together.js` |
+| 並肩聊天、玩桌遊的動作與棋盤 | `src/together.js` |
+| 一起開發遊戲、推來推去、睡前聽故事的台詞、故事與動作 | `src/bond.js`；哪天、幾點、有誰在是 `src/schedule.js` 的 `TOGETHER` |
 | 每個活動在哪裡做、用什麼姿勢與道具 | `src/activities.js` |
 | 人物的髮型、膚色、衣服 | `src/people.js` 的 `LOOK`、`WORK` |
 | 夜裡的睡姿 | `src/night.js` |

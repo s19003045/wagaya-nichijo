@@ -19,8 +19,8 @@ const SAY = { dish: '端菜到桌上', greens: '端菜到桌上', soup: '端湯�
 // 坐在小春的床邊；主臥室則是坐在床尾（鋼琴與床之間），爸爸站著很快吹完
 const BEDSIDE = [0.9, -2.12, 1.32, -2.0, E], FOOT = [2.5, 5.62, 2.2, 5.98, S];
 
-// 並肩坐著說話的位置：兩個人微微轉向對方。COUPLE 是主臥室床尾；ASIDE 是坐在各個孩子的床邊 [大人, 孩子]
-const TOWARD = 0.42, COUPLE = { dad: [1.94, 5.62, 1.9, 5.98, S + TOWARD], mom: [2.5, 5.62, 2.2, 5.98, S - TOWARD] };
+// 並肩坐著說話的位置：兩個人微微轉向對方。ASIDE 是坐在各個孩子的床邊 [大人, 孩子]
+const TOWARD = 0.42;
 const ASIDE = { haru: [[0.9, -1.96, 1.32, -1.9, E + TOWARD], [0.9, -2.5, 1.3, -2.3, E - TOWARD]], natsu: [[2.8, -1.92, 2.3, -2.0, W - TOWARD], [2.8, -2.44, 2.3, -2.2, W + TOWARD]], umi: [[1.74, -2.78, 1.76, -2.4, S + TOWARD], [2.28, -2.78, 2.26, -2.4, S - TOWARD]] }, EDGE = { haru: 0.55, natsu: 0.53, umi: 0.47 };
 export const ROOM_OF = (x, z) => (!indoors(x, z) ? 'yard' : z > 3.75 && x > 0 ? 'piano' : z < 0 ? (x > 0 ? 'bedroom' : x > -3.1 ? 'study' : z < -1.9 ? 'balcony' : 'kitchen') : x < -4.15 && z > 1.35 ? 'bath' : x < -3.1 ? 'kitchen' : x < -1.5 ? 'bar' : 'living');
 
@@ -40,7 +40,10 @@ const serve = (id, { helpers, seat }) => { const rest = ['soup', 'rice', 'greens
 const assist = (id, { seat }) => [...carry(id, HELP[id]), ...sitDown(id, seat)];
 const church = (m) => (m < 855 ? '去教會' : m < 870 ? '在教會' : m < 960 ? '在教會主日崇拜' : '在教會');
 const STAND_EAT = { spots: [[3.26, 2.25, 3.1, 2.25, E]], pose: 'standEat', props: ['rice', 'side'], kind: 'meal', screen: 'video', via: [1.98, 1.13, 'on-meal'] };
-// 一家人相處的時刻：value 是哪一種（couple 談心、child 單獨聊天、game 桌遊）；host 是大人，會拍拍孩子的肩膀；cups 是杯子放在餐桌上
+// 平常的相處（動作在 bond.js）。COACH 是電腦桌靠窗的那一側，坐在小海旁邊；PLAY 是客廳中間的空地，兩個人面對面；TALE 是聖誕小桌子前面的地板，媽媽背對小桌子，孩子們圍著她
+const COACH = [3.74, 1.02, 3.74, 1.5, N + 0.42], PLAY = { dad: [-0.07, 1.8, -0.07, 1.8, E], natsu: [0.57, 1.8, 0.57, 1.8, W] };
+const TALE = { mom: [-0.46, 1.96, -0.3, 1.96, E], umi: [-0.42, 2.42, -0.2, 2.36, E - 0.12], natsu: [0.34, 1.62, 0.5, 1.7, W + 0.3], haru: [0.4, 2.3, 0.7, 2.2, W - 0.25] };
+// 一家人相處的時刻：value 是哪一種（couple 爸媽聊天、child 單獨聊天、make 一起開發遊戲、play 推來推去、story 睡前聊天聽故事、game 桌遊）；host 是大人，會拍拍孩子的肩膀；cups 是杯子放在餐桌上
 const sideBy = (kid) => ({ by: { dad: ASIDE[kid][0], mom: ASIDE[kid][0] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE[kid], host: true, value: 'child', kid }), beside = { by: { haru: ASIDE.haru[1], natsu: ASIDE.natsu[1], umi: ASIDE.umi[1] }, pose: 'heart', props: [], kind: 'heart', seat: EDGE, value: 'child' };
 // 庭園裡的運動：先坐下來穿鞋再出門。roam 是一邊做一邊移動，傳回跑（騎）了幾公尺之後的 [x, z, 朝向]；wet 是下雨時改在家裡做什麼
 const LACE = { among: SHOE_SEAT, pose: 'lace', hold: 3.8, text: '穿鞋子', props: [] }, WET = { dad: '開發軟體', mom: '看書', haru: '畫畫', natsu: '拉筋劈腿', umi: '玩積木' };
@@ -59,8 +62,16 @@ const NUDGE = [[0.95, 2.62, 0.95, 2.62, S], [0.98, 4.4, 0.98, 4.4, N]];
 const cook = { spots: [[-4.5, -1.0, -4.5, -0.9, N]], pose: 'stir', props: ['wok', 'spatula', 'apron'], kind: 'cook' };
 // opens：做這件事時會打開（或關上）哪扇門；carry：接著去料理時手上端著；bring：走過來時手上拿著；bench：用到哪張琴椅
 export const ACTS = {
-  爸媽談心: { by: COUPLE, pose: 'heart', props: ['mug'], kind: 'heart', seat: 0.58, dim: 0.75, host: true, value: 'couple' },
-  '爸媽談心（餐桌）': { by: { dad: SEAT.dad, mom: SEAT.mom }, pose: 'heart', props: ['mug'], kind: 'heart', seat: 0.57, host: true, value: 'couple', chair: ['mom'], cups: true },
+  // 爸媽多半在餐桌旁聊天，偶爾是準備睡覺時躺在床上聊
+  在餐桌旁聊天: { by: { dad: SEAT.dad, mom: SEAT.mom }, pose: 'heart', props: ['mug'], kind: 'heart', seat: 0.57, dim: 0.85, host: true, value: 'couple', chair: ['mom'], cups: true },
+  躺在床上聊天: { by: { dad: BED.dad, mom: BED.mom }, pose: 'pillow', props: ['blanket'], kind: 'heart', dim: 0.4, y: { dad: 0.5, mom: 0.5 }, value: 'couple' },
+  陪小海開發遊戲: { by: { dad: COACH }, pose: 'coach', props: ['flash'], kind: 'heart', value: 'make', chair: ['dad'] },
+  和爸爸一起開發遊戲: { by: { umi: PC }, pose: 'build', props: [], kind: 'heart', value: 'make', screen: 'scratch', pc: true },
+  '跟小夏推來推去': { by: { dad: PLAY.dad }, pose: 'shove', props: [], kind: 'heart', value: 'play' },
+  跟爸爸推來推去: { by: { natsu: PLAY.natsu }, pose: 'shove', props: [], kind: 'heart', value: 'play' },
+  和孩子們聊天聽故事: { by: { mom: TALE.mom }, pose: 'tell', props: ['tale'], kind: 'heart', dim: 0.85, value: 'story' },
+  // 小海會先回房間抱藍藍過來，聽完再抱回去
+  和媽媽聊天聽故事: { by: { haru: TALE.haru, natsu: TALE.natsu, umi: TALE.umi }, pose: 'listen', props: [], kind: 'heart', dim: 0.85, value: 'story', legs: (id) => [{ hold: 1e9, ...(id === 'umi' ? { via: [2.2, -2.4, 'dollBlue'], props: ['dollBlue'], take: 'dollBlue' } : {}) }] },
   '陪小春單獨聊天': sideBy('haru'),
   '陪小夏單獨聊天': sideBy('natsu'),
   陪小海單獨聊天: sideBy('umi'),
@@ -176,4 +187,4 @@ export const ACTS = {
   用客廳電腦: { by: { mom: PC, natsu: PC, haru: PC }, pose: 'sitType', props: [], kind: 'screen', screen: 'web', pc: true },
   看雜誌: { by: { umi: [2.02, -3.02, 2.2, -2.4, E] }, pose: 'prone', props: ['magazine'], kind: 'read', y: { umi: 0.37 } },
 };
-export const KINDS = { heart: ['談心・陪伴', '#ff9d7e'], sleep: ['休息', '#b9c3ea'], night: ['半夜抽筋', '#f3a0a8'], care: ['盥洗・更衣', '#a9dde6'], cook: ['料理', '#f7b98c'], meal: ['用餐', '#f9d774'], out: ['外出', '#d8cfc0'], read: ['閱讀・讀經', '#a8d8a0'], hobby: ['手工藝・鋼琴・攝影', '#f3add0'], screen: ['電腦・手機', '#c9b3ec'], sport: ['運動', '#f39c94'], chore: ['家事', '#cbd667'], home: ['澆花・窗簾', '#7fc99a'] };
+export const KINDS = { heart: ['聊天・陪伴', '#ff9d7e'], sleep: ['休息', '#b9c3ea'], night: ['半夜抽筋', '#f3a0a8'], care: ['盥洗・更衣', '#a9dde6'], cook: ['料理', '#f7b98c'], meal: ['用餐', '#f9d774'], out: ['外出', '#d8cfc0'], read: ['閱讀・讀經', '#a8d8a0'], hobby: ['手工藝・鋼琴・攝影', '#f3add0'], screen: ['電腦・手機', '#c9b3ec'], sport: ['運動', '#f39c94'], chore: ['家事', '#cbd667'], home: ['澆花・窗簾', '#7fc99a'] };
