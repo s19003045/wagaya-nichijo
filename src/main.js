@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 import { H, CUT, ROOMS, WALLS, X, Z } from './plan.js';
-import { cut, bake } from './kit.js';
+import { cut, bake, weld } from './kit.js';
 import { buildShell } from './shell.js';
 import { buildRooms } from './rooms.js';
 import { makeLife } from './life.js';
@@ -30,6 +30,7 @@ buildShell(scene, reg);
 buildRooms(scene, reg);
 bake(scene, [...reg.clicks, ...reg.free, ...Object.values(reg.duvets), ...reg.spins.map((s) => s.obj), ...reg.over, reg.cap, reg.clouds]);
 const life = makeLife(scene, reg), daylight = makeDaylight(scene, reg), { clock } = life;
+weld(scene); // 人和家具都蓋好了才做，之後不會再有新的零件
 let dirty = true, snapLight = true;
 
 // ---- 三種檢視 ----

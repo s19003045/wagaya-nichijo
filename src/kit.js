@@ -15,6 +15,16 @@ export const rnd = (a = 1, b) => {
 };
 export const pick = (arr) => arr[Math.floor(rnd(arr.length))];
 
+// 屋裡有十盞燈，three 會替畫面上每一點把十盞都算完，照不到的再乘以 0。改成照不到就直接跳過，畫面看不出差別。
+// 要在做出任何材質之前改。three 升級後若找不到這段文字，會照原本的方式算，只是比較慢，主控台會提醒
+{
+  const C = THREE.ShaderChunk, swap = (name, from, to) => { const at = C[name].search(from); if (at < 0) return console.warn(`kit.js：three 的 ${name} 改過了，夜燈沒有加速`); C[name] = C[name].slice(0, at) + C[name].slice(at).replace(from, to); };
+  swap('lights_pars_begin', /vec3 lVector = pointLight\.position - geometryPosition;/, `vec3 lVector = pointLight.position - geometryPosition;
+    light.direction = vec3( 0.0, 1.0, 0.0 ); light.color = vec3( 0.0 ); light.visible = false;
+    if ( pointLight.color == vec3( 0.0 ) || ( pointLight.distance > 0.0 && dot( lVector, lVector ) >= pointLight.distance * pointLight.distance ) ) return;`);
+  swap('lights_fragment_begin', /RE_Direct\( directLight,/, 'if ( directLight.visible ) RE_Direct( directLight,'); // 第一個出現的是點光源那一段
+}
+
 const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 205, 255]), 4, 1, THREE.RedFormat);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
@@ -174,6 +184,26 @@ export function bake(scene, keep, cell = 3.6) {
     const mesh = new THREE.Mesh(g, c === '1' ? toonCut : toon); mesh.castShadow = cast === '1'; mesh.receiveShadow = receive === '1'; scene.add(mesh);
     if (o === '1') scene.add(new THREE.Mesh(g, c === '1' ? inkCut : ink));
   }
+}
+
+// 積木拼起來時，每個三角形各帶三個頂點，大部分是重複的。把一模一樣的併成一個，顯示晶片要算的頂點少八成，畫面一點都不變。
+// 要等全部蓋好才能做：bake() 和倉鼠籠的鏡射都假設頂點沒有共用
+export function weld(scene) {
+  const seen = new Set();
+  scene.traverse((m) => {
+    const g = m.geometry; if (!m.isMesh || g.index || seen.has(g)) return; seen.add(g);
+    const list = Object.entries(g.attributes), n = g.attributes.position.count; if (list.some(([, a]) => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute) || Object.keys(g.morphAttributes).length) return;
+    const parts = list.map(([, a]) => [new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length), a.itemSize]), index = new Uint32Array(n), first = new Uint32Array(n);
+    let size = 16; while (size < n * 2) size *= 2; const table = new Int32Array(size).fill(-1); let count = 0;
+    const same = (a, b) => { for (const [v, k] of parts) for (let j = 0; j < k; j++) if (v[a * k + j] !== v[b * k + j]) return false; return true; };
+    for (let i = 0; i < n; i++) {
+      let h = 0; for (const [v, k] of parts) for (let j = 0; j < k; j++) { h = Math.imul(h ^ v[i * k + j], 0x9e3779b1); h ^= h >>> 15; }
+      let at = h & (size - 1); while (table[at] >= 0 && !same(first[table[at]], i)) at = (at + 1) & (size - 1);
+      if (table[at] < 0) { first[count] = i; table[at] = count++; } index[i] = table[at];
+    }
+    for (const [name, a] of list) { const k = a.itemSize, out = new Float32Array(count * k); for (let i = 0; i < count; i++) for (let j = 0; j < k; j++) out[i * k + j] = a.array[first[i] * k + j]; g.setAttribute(name, new THREE.BufferAttribute(out, k, a.normalized)); }
+    g.setIndex(new THREE.BufferAttribute(count < 65536 ? new Uint16Array(index) : index, 1));
+  });
 }
 
 // 兩端吊起、中間垂墜的布
